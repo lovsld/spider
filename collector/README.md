@@ -61,6 +61,19 @@ python collector/collect.py --status          # 随时看总进度（扫全部 s
 touch collector/data/STOP.jinan-1             # 优雅停掉 jinan-1（收尾当前组合后退出）
 ```
 
+## 验证码：人工队列（采集与过验证码分离）
+
+验证码永远人工处理，脚本不点、不识别。但采集不必陪等：遍历模式下，worker 撞验证码后先等一个宽限期（默认 120 秒，`--captcha-grace` 可调），还没人处理就把该组合**停泊**进人工队列（state 标记 `needs_human`，已采记录与断点保留、认领释放），worker 继续跑下一个组合；普通遍历会自动跳过队列中的组合。单组合模式默认不设宽限（一直等到人工处理完）。
+
+```bash
+python collector/collect.py --human-queue   # 看队列：哪些组合在等人工、停泊时间、已采条数
+python collector/collect.py --attend        # 集中处理：逐个打开停泊组合（用它原来的浏览器 profile），
+                                            # 你在可见浏览器里过掉验证码，脚本自动续采；验证码没再出现的直接跑完
+python collector/collect.py --status        # 总览含「待人工」计数
+```
+
+注意：验证码挑战绑定触发它的那个浏览器会话，所以 `--attend` 会用停泊时记录的原 profile 逐个打开处理 — 相当于把所有验证码攒到一次坐下来集中过完，而不是散在每个 worker 的等待里。
+
 ## 运行：增量刷新（平台数据更新后）
 
 ```bash

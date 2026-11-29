@@ -389,13 +389,34 @@ def notify_captcha() -> None:
         print(f"[bark] 发送失败: {exc}")
 
 
+class CaptchaBlocked(Exception):
+    """A captcha stayed unresolved past the grace period. The combo is
+    parked into the human queue (state flag needs_human) instead of
+    blocking its worker; a person clears the queue later via --attend.
+    The captcha itself is never clicked or solved by the script."""
+
+
+# Seconds a worker waits for a human to clear a captcha before parking
+# the combo. None = wait forever (single-combo mode and --attend).
+CAPTCHA_GRACE_SECONDS: float | None = None
+
+
 def require_human_captcha_resolution(page: Page) -> None:
     if not captcha_present(page):
         return
     print("\n[verification] 验证已过期或安全验证已出现。")
     print("请在可见浏览器中人工完成验证。脚本不会点击验证码，完成后会自动继续。")
     notify_captcha()
+    deadline = (
+        None
+        if CAPTCHA_GRACE_SECONDS is None
+        else time.monotonic() + CAPTCHA_GRACE_SECONDS
+    )
     while captcha_present(page):
+        if deadline is not None and time.monotonic() >= deadline:
+            raise CaptchaBlocked(
+                f"验证码在 {CAPTCHA_GRACE_SECONDS:.0f} 秒宽限期内未被人工处理"
+            )
         pause()
     print("[verification] 验证界面已关闭，继续。")
     pause(page)
@@ -807,6 +828,8 @@ def wait_for_filtered_results(page: Page, ready_flag: Path) -> None:
     combo = CURRENT_COMBO or QueryCombo(qualification=QUALIFICATION_NAME)
     try:
         apply_public_filters(page)
+    except CaptchaBlocked:
+        raise
     except Exception as exc:
         print(f"[filter] 自动设置筛选未完成: {exc}")
         print("请在可见浏览器中手动设置后点击查询：")
@@ -880,126 +903,143 @@ def collect(args: argparse.Namespace, limiter: RateLimiter) -> int:
     refresh_fp: str = ""
     refresh_rows: list[dict[str, Any]] = []
     pending_missing: set[str] = set()
-    with sync_playwright() as playwright:
-        context = open_browser(playwright, args.profile)
-        page = context.pages[0] if context.pages else context.new_page()
-        try:
-            limiter.wait("opening the public company search page")
-            page.goto(TARGET_URL, wait_until="commit", timeout=60_000)
-            settle(page, "the company search page")
-            wait_for_filtered_results(page, args.ready_flag)
-            if refresh:
-                prior_state = read_state(args.state)
-                if prior_state.get("list_fingerprint"):
-                    _scan_pages, refresh_rows = scan_list_pages(page, limiter, args.max_pages)
-                    refresh_fp = list_fingerprint(refresh_rows)
-                    if refresh_fp == prior_state["list_fingerprint"]:
-                        prior_state.update({
-                            "last_checked_at": utc_now(),
-                            "list_fingerprint": refresh_fp,
-                            "refresh_result": "unchanged",
-                        })
-                        atomic_json_write(args.state, prior_state)
-                        print(f"[refresh] 列表指纹未变（{len(refresh_rows)} 家），跳过详情采集。")
-                        return 0
-                    seen_keys = {
-                        company_key({"企业基础信息": row, "企业名称": row.get("企业名称", "")})
-                        for row in refresh_rows
-                    }
-                    pending_missing = initial_completed - seen_keys
-                    print(f"[refresh] 列表有变化：现 {len(refresh_rows)} 家，新出现/变化将采详情，消失 {len(pending_missing)} 家。")
-                    page.goto(TARGET_URL, wait_until="commit", timeout=60_000)
-                    settle(page, "the company search page")
-                    wait_for_filtered_results(page, args.ready_flag)
-            for page_number in range(1, args.max_pages + 1):
-                if stop_requested(DATA_DIR, getattr(args, "worker", "") or ""):
-                    raise KeyboardInterrupt(f"STOP file present for worker {getattr(args, 'worker', '')}")
-                pages_seen = page_number
-                rows = list_rows(page)
-                if refresh and not refresh_fp:
-                    refresh_rows.extend(rows)
-                print(f"\n[page {page_number}/{args.max_pages}] {len(rows)} companies")
-                for index, seed in enumerate(rows):
-                    key = company_key({"企业基础信息": seed, "企业名称": seed.get("企业名称", "")})
-                    name = seed.get("企业名称", "")
-                    if key in completed:
-                        print(f"[skip] {name}")
-                        continue
-                    if key in dedup_keys:
-                        dedup_skipped += 1
-                        print(f"[skip-dedup] {name}（父级已采，去重跳过）")
-                        continue
-                    print(f"[collect] {name}")
-                    limiter.wait(f"opening company detail: {name}")
-                    listing_url = page.url
-                    detail, popup = open_detail(page, index)
-                    record = None
-                    scrape_error: Exception | None = None
-                    cleanup_error: Exception | None = None
-                    try:
-                        require_human_captcha_resolution(detail)
-                        record = scrape_detail(detail, seed, limiter)
-                    except Exception as exc:
-                        scrape_error = exc
-                    try:
-                        if popup:
-                            detail.close()
-                        elif page.url != listing_url:
-                            limiter.wait("returning to the results list")
-                            page.go_back(wait_until="commit", timeout=30_000)
-                            settle(page, "the results list")
-                    except Exception as exc:
-                        cleanup_error = exc
-                    if scrape_error is not None:
-                        print(f"[warning] {name}: {scrape_error}（已跳过，下次运行会重试）")
-                        if cleanup_error is not None:
-                            raise RuntimeError(f"列表页恢复失败，停止本组合: {cleanup_error}") from cleanup_error
-                        continue
-                    records = upsert(records, record)
-                    if record_is_complete(record):
-                        completed.add(company_key(record))
-                    atomic_json_write(args.output, records)
-                    claim_fields = {}
-                    if getattr(args, "worker", ""):
-                        import time as _time
-
-                        claim_fields = {
-                            "claimed_by": args.worker,
-                            "heartbeat_at": utc_now(),
-                            "heartbeat_ts": _time.time(),
-                        }
-                    atomic_json_write(args.state, {
-                        "updated_at_utc": utc_now(),
-                        "records": len(records),
-                        "complete": len(completed),
-                        "last_company": record.get("company_name"),
-                        "source_query": CURRENT_COMBO.as_dict() if CURRENT_COMBO else {},
-                        "pages_seen": pages_seen,
-                        **claim_fields,
-                    })
-                    info = record["企业基础信息"]
-                    print(
-                        f"[saved] {info.get('企业名称')} | {info.get('统一社会信用代码')} | "
-                        f"资质 {len(record['企业资质资格']['rows'])}"
-                    )
-                    if cleanup_error is not None:
-                        raise RuntimeError(
-                            f"记录已保存，但列表页恢复失败，停止本组合（重跑会续上）: {cleanup_error}"
-                        ) from cleanup_error
-                if page_number == args.max_pages or not next_list_page(page, limiter):
-                    break
-        except KeyboardInterrupt:
-            print("\n已停止。已完成的企业都已写入文件。")
-        except Exception as exc:
-            if "has been closed" in str(exc) or "Target closed" in str(exc):
-                print("\n浏览器已关闭。已完成的企业都已写入文件，重新运行会从断点继续。")
-            else:
-                raise
-        finally:
+    try:
+        with sync_playwright() as playwright:
+            context = open_browser(playwright, args.profile)
+            page = context.pages[0] if context.pages else context.new_page()
             try:
-                context.close()
-            except Exception:
-                pass
+                limiter.wait("opening the public company search page")
+                page.goto(TARGET_URL, wait_until="commit", timeout=60_000)
+                settle(page, "the company search page")
+                wait_for_filtered_results(page, args.ready_flag)
+                if refresh:
+                    prior_state = read_state(args.state)
+                    if prior_state.get("list_fingerprint"):
+                        _scan_pages, refresh_rows = scan_list_pages(page, limiter, args.max_pages)
+                        refresh_fp = list_fingerprint(refresh_rows)
+                        if refresh_fp == prior_state["list_fingerprint"]:
+                            prior_state.update({
+                                "last_checked_at": utc_now(),
+                                "list_fingerprint": refresh_fp,
+                                "refresh_result": "unchanged",
+                            })
+                            atomic_json_write(args.state, prior_state)
+                            print(f"[refresh] 列表指纹未变（{len(refresh_rows)} 家），跳过详情采集。")
+                            return 0
+                        seen_keys = {
+                            company_key({"企业基础信息": row, "企业名称": row.get("企业名称", "")})
+                            for row in refresh_rows
+                        }
+                        pending_missing = initial_completed - seen_keys
+                        print(f"[refresh] 列表有变化：现 {len(refresh_rows)} 家，新出现/变化将采详情，消失 {len(pending_missing)} 家。")
+                        page.goto(TARGET_URL, wait_until="commit", timeout=60_000)
+                        settle(page, "the company search page")
+                        wait_for_filtered_results(page, args.ready_flag)
+                for page_number in range(1, args.max_pages + 1):
+                    if stop_requested(DATA_DIR, getattr(args, "worker", "") or ""):
+                        raise KeyboardInterrupt(f"STOP file present for worker {getattr(args, 'worker', '')}")
+                    pages_seen = page_number
+                    rows = list_rows(page)
+                    if refresh and not refresh_fp:
+                        refresh_rows.extend(rows)
+                    print(f"\n[page {page_number}/{args.max_pages}] {len(rows)} companies")
+                    for index, seed in enumerate(rows):
+                        key = company_key({"企业基础信息": seed, "企业名称": seed.get("企业名称", "")})
+                        name = seed.get("企业名称", "")
+                        if key in completed:
+                            print(f"[skip] {name}")
+                            continue
+                        if key in dedup_keys:
+                            dedup_skipped += 1
+                            print(f"[skip-dedup] {name}（父级已采，去重跳过）")
+                            continue
+                        print(f"[collect] {name}")
+                        limiter.wait(f"opening company detail: {name}")
+                        listing_url = page.url
+                        detail, popup = open_detail(page, index)
+                        record = None
+                        scrape_error: Exception | None = None
+                        cleanup_error: Exception | None = None
+                        try:
+                            require_human_captcha_resolution(detail)
+                            record = scrape_detail(detail, seed, limiter)
+                        except CaptchaBlocked:
+                            raise
+                        except Exception as exc:
+                            scrape_error = exc
+                        try:
+                            if popup:
+                                detail.close()
+                            elif page.url != listing_url:
+                                limiter.wait("returning to the results list")
+                                page.go_back(wait_until="commit", timeout=30_000)
+                                settle(page, "the results list")
+                        except Exception as exc:
+                            cleanup_error = exc
+                        if scrape_error is not None:
+                            print(f"[warning] {name}: {scrape_error}（已跳过，下次运行会重试）")
+                            if cleanup_error is not None:
+                                raise RuntimeError(f"列表页恢复失败，停止本组合: {cleanup_error}") from cleanup_error
+                            continue
+                        records = upsert(records, record)
+                        if record_is_complete(record):
+                            completed.add(company_key(record))
+                        atomic_json_write(args.output, records)
+                        claim_fields = {}
+                        if getattr(args, "worker", ""):
+                            import time as _time
+
+                            claim_fields = {
+                                "claimed_by": args.worker,
+                                "heartbeat_at": utc_now(),
+                                "heartbeat_ts": _time.time(),
+                            }
+                        atomic_json_write(args.state, {
+                            "updated_at_utc": utc_now(),
+                            "records": len(records),
+                            "complete": len(completed),
+                            "last_company": record.get("company_name"),
+                            "source_query": CURRENT_COMBO.as_dict() if CURRENT_COMBO else {},
+                            "pages_seen": pages_seen,
+                            **claim_fields,
+                        })
+                        info = record["企业基础信息"]
+                        print(
+                            f"[saved] {info.get('企业名称')} | {info.get('统一社会信用代码')} | "
+                            f"资质 {len(record['企业资质资格']['rows'])}"
+                        )
+                        if cleanup_error is not None:
+                            raise RuntimeError(
+                                f"记录已保存，但列表页恢复失败，停止本组合（重跑会续上）: {cleanup_error}"
+                            ) from cleanup_error
+                    if page_number == args.max_pages or not next_list_page(page, limiter):
+                        break
+            except KeyboardInterrupt:
+                print("\n已停止。已完成的企业都已写入文件。")
+            except Exception as exc:
+                if "has been closed" in str(exc) or "Target closed" in str(exc):
+                    print("\n浏览器已关闭。已完成的企业都已写入文件，重新运行会从断点继续。")
+                else:
+                    raise
+            finally:
+                try:
+                    context.close()
+                except Exception:
+                    pass
+    except CaptchaBlocked:
+        mark_needs_human(
+            args.state,
+            worker=getattr(args, "worker", "") or "",
+            profile=str(args.profile),
+            records=len(records),
+            complete=len(completed),
+            source_query=CURRENT_COMBO.as_dict() if CURRENT_COMBO else {},
+        )
+        print(
+            f"[needs-human] 本组合撞验证码且宽限期内无人处理，已停泊进人工队列"
+            f"（已采 {len(records)} 条不丢，断点保留）。处理队列: python collector/collect.py --attend"
+        )
+        return 0
     # Overflow is a first-class outcome, never a silent truncation.
     try:
         from filters import is_overflow
@@ -1063,6 +1103,127 @@ def read_state(path: Path) -> dict[str, Any]:
         return value if isinstance(value, dict) else {}
     except Exception:
         return {}
+
+
+def mark_needs_human(
+    state_path: Path,
+    *,
+    worker: str = "",
+    profile: str = "",
+    records: int = 0,
+    complete: int = 0,
+    source_query: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Park a combo into the human queue after an unresolved captcha.
+
+    Progress fields are refreshed, the claim is released so --attend (or
+    a later run) can take the combo over, and needs_human marks it as
+    waiting for a person. A later successful collect() rewrites the
+    state wholesale, which clears the flag."""
+    state = read_state(state_path)
+    state.update({
+        "needs_human": True,
+        "blocked_reason": "captcha",
+        "blocked_at": utc_now(),
+        "blocked_by_worker": worker,
+        "blocked_profile": profile,
+        "records": records,
+        "complete": complete,
+        "source_query": source_query or state.get("source_query") or {},
+        "claimed_by": "",
+        "heartbeat_ts": 0,
+    })
+    atomic_json_write(state_path, state)
+    return state
+
+
+def human_queue_entries(data_dir: Path) -> list[dict[str, Any]]:
+    """All parked (needs_human) combos, oldest block first."""
+    entries: list[dict[str, Any]] = []
+    for path in sorted(data_dir.glob("*.state.json")):
+        state = read_state(path)
+        if state.get("needs_human"):
+            entries.append({
+                "state_path": path,
+                "source_query": state.get("source_query") or {},
+                "blocked_at": state.get("blocked_at") or "",
+                "blocked_by_worker": state.get("blocked_by_worker") or "",
+                "blocked_profile": state.get("blocked_profile") or "",
+                "records": int(state.get("records") or 0),
+            })
+    entries.sort(key=lambda e: e["blocked_at"])
+    return entries
+
+
+def print_human_queue(data_dir: Path) -> int:
+    entries = human_queue_entries(data_dir)
+    if not entries:
+        print("人工队列为空：没有因验证码停泊的组合。")
+        return 0
+    print(f"人工队列共 {len(entries)} 个组合（按停泊时间排序）：")
+    for idx, entry in enumerate(entries, 1):
+        sq = entry["source_query"]
+        label = " ".join(
+            str(sq.get(k) or "") for k in ("qualification", "city", "county")
+        ).strip() or entry["state_path"].stem
+        print(
+            f"  {idx}. {label} | 停泊于 {entry['blocked_at']} | "
+            f"已采 {entry['records']} 条 | worker {entry['blocked_by_worker'] or '-'}"
+        )
+    print("集中处理: python collector/collect.py --attend")
+    return 0
+
+
+def run_attend(args: argparse.Namespace, limiter: RateLimiter) -> int:
+    """Work through the human queue in one sitting.
+
+    Each parked combo is re-run with its original browser profile (the
+    captcha challenge belongs to that session) and an unlimited wait:
+    the person is present, clears each captcha in the visible browser,
+    and the script carries on automatically. A combo whose captcha does
+    not reappear simply runs through."""
+    global CAPTCHA_GRACE_SECONDS
+    CAPTCHA_GRACE_SECONDS = None
+    entries = human_queue_entries(DATA_DIR)
+    if not entries:
+        print("人工队列为空：没有因验证码停泊的组合。")
+        return 0
+    print(f"[attend] 人工队列共 {len(entries)} 个组合，逐个处理。验证码出现时请在可见浏览器中人工完成。")
+    worker = getattr(args, "worker", "") or "attend"
+    cleared = 0
+    for idx, entry in enumerate(entries, 1):
+        sq = entry["source_query"]
+        combo = QueryCombo(
+            qualification=str(sq.get("qualification") or QUALIFICATION_NAME),
+            city=str(sq.get("city") or ""),
+            county=str(sq.get("county") or ""),
+            code=str(sq.get("code") or ""),
+            category=str(sq.get("category") or ""),
+        )
+        output, state = combo_paths(combo)
+        combo_args = argparse.Namespace(**vars(args))
+        combo_args.worker = worker
+        combo_args.qualification, combo_args.city, combo_args.county = (
+            combo.qualification, combo.city, combo.county,
+        )
+        combo_args.code, combo_args.category = combo.code, combo.category
+        combo_args.output, combo_args.state = output, state
+        combo_args.dedup_keys = set()
+        if entry["blocked_profile"]:
+            combo_args.profile = Path(entry["blocked_profile"])
+        if combo.level == "county":
+            parent = QueryCombo(
+                qualification=combo.qualification, city=combo.city,
+                code=combo.code, category=combo.category,
+            )
+            parent_output, _ = combo_paths(parent)
+            combo_args.dedup_keys = completed_keys_from(parent_output)
+        print(f"\n[attend {idx}/{len(entries)}] {combo.as_dict()} -> {output}")
+        collect(combo_args, limiter)
+        if not read_state(state).get("needs_human"):
+            cleared += 1
+    print(f"[attend] 处理完毕：{cleared}/{len(entries)} 个组合已完成或脱离队列，其余仍在人工队列中。")
+    return 0
 
 
 def claim_is_fresh(state: dict[str, Any], now_ts: float | None = None) -> bool:
@@ -1136,7 +1297,7 @@ def summarize_states(data_dir: Path, now_ts: float | None = None) -> dict[str, A
     now = now_ts if now_ts is not None else _time.time()
     summary: dict[str, Any] = {
         "combos": 0, "complete": 0, "overflow": 0, "running": 0,
-        "pending": 0, "records": 0, "dedup_skipped": 0,
+        "pending": 0, "records": 0, "dedup_skipped": 0, "needs_human": 0,
     }
     for path in sorted(data_dir.glob("*.state.json")):
         state = read_state(path)
@@ -1147,6 +1308,8 @@ def summarize_states(data_dir: Path, now_ts: float | None = None) -> dict[str, A
             summary["complete"] += 1
         elif state.get("status") == "OVERFLOW":
             summary["overflow"] += 1
+        elif state.get("needs_human"):
+            summary["needs_human"] += 1
         elif claim_is_fresh(state, now):
             summary["running"] += 1
         else:
@@ -1157,8 +1320,10 @@ def summarize_states(data_dir: Path, now_ts: float | None = None) -> dict[str, A
 def print_status(data_dir: Path) -> int:
     s = summarize_states(data_dir)
     print(f"组合总数 {s['combos']}：complete {s['complete']} / OVERFLOW {s['overflow']} / "
-          f"运行中 {s['running']} / 待跑 {s['pending']}")
+          f"运行中 {s['running']} / 待跑 {s['pending']} / 待人工 {s['needs_human']}")
     print(f"已采记录 {s['records']} 条（去重跳过 {s['dedup_skipped']} 条）")
+    if s["needs_human"]:
+        print("有组合在人工队列中：--human-queue 查看，--attend 集中处理。")
     return 0
 
 
@@ -1210,6 +1375,9 @@ def run_traversal(args: argparse.Namespace, limiter: RateLimiter) -> int:
     (enumerated from the platform); a city that overflows without county
     data is reported in needs_county_data, not treated as done.
     """
+    global CAPTCHA_GRACE_SECONDS
+    grace = getattr(args, "captcha_grace", None)
+    CAPTCHA_GRACE_SECONDS = 120.0 if grace is None else grace
     try:
         from filters import county_combos, drill_down, entry_combos, load_counties, load_qualification_entries
     except ImportError:
@@ -1251,6 +1419,9 @@ def run_traversal(args: argparse.Namespace, limiter: RateLimiter) -> int:
                 prior = {}
             if prior.get("status") == "complete":
                 print(f"[traverse-skip] 已完成 {combo.as_dict()}")
+                continue
+            if prior.get("needs_human"):
+                print(f"[needs-human] {combo.as_dict()} 在人工队列中（{prior.get('blocked_at', '')} 撞验证码停泊），跳过；--attend 集中处理。")
                 continue
             if prior.get("overflow") and combo.level == "city":
                 queue.extend(drill_down(combo, counties) or [])
@@ -1361,6 +1532,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--refresh", action="store_true", help="增量刷新：先比列表指纹，未变跳过详情；变了只采新企业并记录消失企业")
     parser.add_argument("--wait-min", type=float, default=WAIT_MIN_SECONDS, help="每步礼貌间隔下限秒（默认 0.5；调小更快但更容易触发平台验证）")
     parser.add_argument("--wait-max", type=float, default=WAIT_MAX_SECONDS, help="每步礼貌间隔上限秒（默认 0.8）")
+    parser.add_argument("--captcha-grace", type=float, default=None, help="撞验证码后等人工处理的宽限秒数，超时把组合停泊进人工队列不阻塞（遍历模式默认 120；单组合模式默认一直等；--attend 模式恒为一直等）")
+    parser.add_argument("--human-queue", action="store_true", help="只列出因验证码停泊、等待人工处理的组合队列，不采集")
+    parser.add_argument("--attend", action="store_true", help="集中处理人工队列：逐个打开停泊组合（用其原浏览器 profile），人工过验证码后自动续采")
     parser.add_argument("--status", action="store_true", help="只打印全部组合的进度总览（扫 state 文件），不采集")
     parser.add_argument("--plan-only", action="store_true", help="只打印遍历计划，不打开浏览器、不采集")
     return parser.parse_args()
@@ -1389,10 +1563,16 @@ def main() -> int:
     WAIT_MIN_SECONDS, WAIT_MAX_SECONDS = args.wait_min, args.wait_max
     if args.status:
         return print_status(DATA_DIR)
+    if args.human_queue:
+        return print_human_queue(DATA_DIR)
     if args.plan_only:
         return print_plan(args)
+    if args.attend:
+        return run_attend(args, RateLimiter())
     if args.traverse:
         return run_traversal(args, RateLimiter())
+    global CAPTCHA_GRACE_SECONDS
+    CAPTCHA_GRACE_SECONDS = getattr(args, "captcha_grace", None)
     # Single-combo mode: honour explicit --output/--state, otherwise derive
     # per-combo paths when a non-legacy combo was requested.
     if (args.city or args.county or (args.qualification and args.qualification != QUALIFICATION_NAME)) \

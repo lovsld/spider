@@ -53,7 +53,8 @@ def test_stop_requested_and_status_summary():
         (data / "d.state.json").write_text(json.dumps({}), encoding="utf-8")
         s = collect_mod.summarize_states(data, now_ts=now)
         assert s == {"combos": 4, "complete": 1, "overflow": 1, "running": 1,
-                     "pending": 1, "records": 460, "dedup_skipped": 2}
+                     "pending": 1, "records": 460, "dedup_skipped": 2,
+                     "needs_human": 0}
 
 
 def test_worker_isolation_paths():
