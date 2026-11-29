@@ -625,7 +625,9 @@ def _select_region_level(page: Page, placeholder: str, name: str) -> bool:
     does not offer this level (scouting must confirm which levels exist;
     a missing level is reported, never silently skipped)."""
     locator = page.locator(f".region-select input[placeholder='{placeholder}']")
-    if locator.count() == 0:
+    try:
+        locator.first.wait_for(state="visible", timeout=10_000)
+    except Exception:
         return False
     locator.first.click()
     pause(page)
@@ -642,8 +644,20 @@ def apply_public_filters(page: Page) -> None:
     combo = CURRENT_COMBO or QueryCombo(qualification=QUALIFICATION_NAME)
     print(f"[filter] 资质类别: {combo.ui_category}；资质名称: {combo.qualification}；企业注册属地: {combo.province} {combo.city} {combo.county}".rstrip())
     category_label = page.locator(".labelInPutRadio span", has_text=combo.ui_category)
-    if category_label.count() == 0:
-        raise RuntimeError(f"平台未提供资质类别「{combo.ui_category}」，已停止该组合。")
+    try:
+        # The filter bar renders asynchronously; wait for the label to
+        # appear before concluding the platform does not offer it.
+        category_label.first.wait_for(state="visible", timeout=15_000)
+    except Exception:
+        available: list[str] = []
+        try:
+            available = page.locator(".labelInPutRadio").all_inner_texts()
+        except Exception:
+            pass
+        raise RuntimeError(
+            f"平台未提供资质类别「{combo.ui_category}」，已停止该组合。"
+            f"页面上实际读到的类别区域文本: {available}"
+        )
     category_label.first.click()
     pause(page)
     page.locator(".quality-button .popAlert").click()
