@@ -638,6 +638,48 @@ def _select_region_level(page: Page, placeholder: str, name: str) -> bool:
     return True
 
 
+def _select_dialog_qualification(page: Page, dialog: Any, name: str) -> None:
+    """Pick one qualification radio inside the selection dialog.
+
+    The dialog paginates its options. Each page turn is confirmed by
+    watching the first option's text change before the next check, so a
+    slow render cannot make the walk skip a page (the original loop
+    clicked through to the last page without ever matching). Matching is
+    by exact option text; on failure the options actually read are
+    reported so a platform wording change is diagnosable from the log.
+    """
+    radios = dialog.locator(".el-radio")
+    try:
+        radios.first.wait_for(state="visible", timeout=10_000)
+    except Exception:
+        raise RuntimeError("资质弹窗的选项列表没有加载出来，已停止该组合。")
+    seen: list[str] = []
+    for _ in range(30):
+        texts = [str(t).strip() for t in radios.all_inner_texts()]
+        for text in texts:
+            if text and text not in seen:
+                seen.append(text)
+        for idx, text in enumerate(texts):
+            if text == name:
+                radios.nth(idx).click()
+                pause(page)
+                return
+        nxt = dialog.locator(".btn-next")
+        if nxt.count() == 0 or nxt.is_disabled():
+            break
+        before = texts[0] if texts else ""
+        nxt.click()
+        for _ in range(30):
+            page.wait_for_timeout(200)
+            now = radios.all_inner_texts()
+            if now and str(now[0]).strip() != before:
+                break
+    raise RuntimeError(
+        f"资质弹窗中翻完所有页也没有找到「{name}」，已停止该组合。"
+        f"弹窗里实际读到的选项（共 {len(seen)} 个）: {seen[:25]}"
+    )
+
+
 def apply_public_filters(page: Page) -> None:
     """Use the public filter controls. Any verification still stops for a person."""
     require_human_captcha_resolution(page)
@@ -663,17 +705,11 @@ def apply_public_filters(page: Page) -> None:
     page.locator(".quality-button .popAlert").click()
     dialog = page.locator(".quality-button-dialog")
     dialog.wait_for(state="visible", timeout=10_000)
-    radio = dialog.locator(".el-radio", has_text=combo.qualification).first
-    for _ in range(60):  # dialog paginates; walk until the option appears
-        if radio.count() and radio.is_visible():
-            break
-        nxt = dialog.locator(".btn-next")
-        if nxt.count() == 0 or nxt.is_disabled():
-            break
-        nxt.click()
-        pause(page)
-    radio.click()
-    dialog.get_by_role("button", name="确 定").click()
+    _select_dialog_qualification(page, dialog, combo.qualification)
+    confirm = dialog.get_by_role("button", name="确 定")
+    if confirm.count() == 0:
+        confirm = dialog.locator("button", has_text="确定")
+    confirm.first.click()
     pause(page)
     if not _select_region_level(page, "请选择省级", combo.province):
         raise RuntimeError("省级属地选择器未找到，已停止。")
