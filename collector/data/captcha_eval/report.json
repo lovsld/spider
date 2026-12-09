@@ -1,0 +1,53 @@
+{
+  "generated_at_utc": "2026-12-08T12:32:04+00:00",
+  "duplicate_triggers": 0,
+  "overall": {
+    "total": 5,
+    "ground_truth_count": 0,
+    "target_accuracy": null,
+    "avg_iou": null,
+    "avg_center_distance_px": null,
+    "color_accuracy": null,
+    "shape_accuracy": null,
+    "spatial_relation_accuracy": null,
+    "multi_condition_accuracy": null,
+    "uncertain_count": 1,
+    "error_count": 3,
+    "avg_latency_ms": 92173.54,
+    "p95_latency_ms": 180170.02
+  },
+  "by_difficulty": {
+    "unknown": {
+      "total": 5,
+      "ground_truth_count": 0,
+      "target_accuracy": null,
+      "avg_iou": null,
+      "avg_center_distance_px": null,
+      "color_accuracy": null,
+      "shape_accuracy": null,
+      "spatial_relation_accuracy": null,
+      "multi_condition_accuracy": null,
+      "uncertain_count": 1,
+      "error_count": 3,
+      "avg_latency_ms": 92173.54,
+      "p95_latency_ms": 180170.02
+    }
+  },
+  "by_question_type": {
+    "unknown": {
+      "total": 5,
+      "ground_truth_count": 0,
+      "target_accuracy": null,
+      "avg_iou": null,
+      "avg_center_distance_px": null,
+      "color_accuracy": null,
+      "shape_accuracy": null,
+      "spatial_relation_accuracy": null,
+      "multi_condition_accuracy": null,
+      "uncertain_count": 1,
+      "error_count": 3,
+      "avg_latency_ms": 92173.54,
+      "p95_latency_ms": 180170.02
+    }
+  }
+}

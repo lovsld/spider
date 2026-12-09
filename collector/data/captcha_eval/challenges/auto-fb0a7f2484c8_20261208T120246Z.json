@@ -1,0 +1,33 @@
+{
+  "timestamp_utc": "2026-12-08T12:02:46+00:00",
+  "challenge_id": "auto-fb0a7f2484c8",
+  "status": "error",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-fb0a7f2484c8_20261208T120246Z.png",
+  "image_width": 1440,
+  "image_height": 960,
+  "prompt_text": "智能验证检测中 由极验提供技术支持",
+  "model": "通过/v1/models获取",
+  "raw_output": null,
+  "parsed_json": null,
+  "target_prediction": null,
+  "confidence": null,
+  "reasoning_summary": null,
+  "uncertainties": [],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "latency_ms": 99.27,
+  "error_type": "invalid_response",
+  "error_message": "GET /models 返回 HTTP 401: {\"error\":{\"message\":\"missing or invalid API key\",\"type\":\"authentication_error\",\"param\":null,\"code\":401}}"
+}

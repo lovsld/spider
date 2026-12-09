@@ -1,0 +1,33 @@
+{
+  "timestamp_utc": "2026-12-08T11:57:22+00:00",
+  "challenge_id": "auto-c86e991fc9d5",
+  "status": "error",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-c86e991fc9d5_20261208T115721Z.png",
+  "image_width": 1440,
+  "image_height": 960,
+  "prompt_text": "提示 验证已过期，是否重新重新进行验证或停留在当前页面？ 重新验证停留在当前页",
+  "model": "通过/v1/models获取",
+  "raw_output": null,
+  "parsed_json": null,
+  "target_prediction": null,
+  "confidence": null,
+  "reasoning_summary": null,
+  "uncertainties": [],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "latency_ms": 430.81,
+  "error_type": "invalid_response",
+  "error_message": "GET /models 返回 HTTP 401: {\"error\":{\"message\":\"missing or invalid API key\",\"type\":\"authentication_error\",\"param\":null,\"code\":401}}"
+}

@@ -1,0 +1,79 @@
+{
+  "timestamp_utc": "2026-12-08T12:32:04+00:00",
+  "challenge_id": "auto-4162d5a01f97",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-4162d5a01f97_20261208T122924Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-4162d5a01f97\",\n  \"objects\": [\n    {\"label\": \"斧头\", \"color\": \"灰黑色斧头配木柄\", \"shape\": \"斧头\", \"spatial_relation\": \"九宫格第二行中间格，置于木块上\", \"bbox\": {\"x\": 110, \"y\": 150, \"width\": 98, \"height\": 98}},\n    {\"label\": \"斧头\", \"color\": \"灰黑色斧头配木柄\", \"shape\": \"斧头\", \"spatial_relation\": \"九宫格第三行中间格，置于草地上\", \"bbox\": {\"x\": 110, \"y\": 250, \"width\": 98, \"height\": 98}}\n  ],\n  \"target_prediction\": {\"x\": 110, \"y\": 150, \"width\": 98, \"height\": 198},\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为斧头。九宫格中第二行中间格与第三行中间格均显示斧头，其余格子为瓢虫或行李箱，故目标为这两个斧头格子。\",\n  \"uncertainties\": [\"九宫格各格边界为估算值，可能存在轻微像素偏差\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-4162d5a01f97",
+    "objects": [
+      {
+        "label": "斧头",
+        "color": "灰黑色斧头配木柄",
+        "shape": "斧头",
+        "spatial_relation": "九宫格第二行中间格，置于木块上",
+        "bbox": {
+          "x": 110,
+          "y": 150,
+          "width": 98,
+          "height": 98
+        }
+      },
+      {
+        "label": "斧头",
+        "color": "灰黑色斧头配木柄",
+        "shape": "斧头",
+        "spatial_relation": "九宫格第三行中间格，置于草地上",
+        "bbox": {
+          "x": 110,
+          "y": 250,
+          "width": 98,
+          "height": 98
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 110.0,
+      "y": 150.0,
+      "width": 98.0,
+      "height": 198.0
+    },
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为斧头。九宫格中第二行中间格与第三行中间格均显示斧头，其余格子为瓢虫或行李箱，故目标为这两个斧头格子。",
+    "uncertainties": [
+      "九宫格各格边界为估算值，可能存在轻微像素偏差"
+    ]
+  },
+  "target_prediction": {
+    "x": 110.0,
+    "y": 150.0,
+    "width": 98.0,
+    "height": 198.0
+  },
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为斧头。九宫格中第二行中间格与第三行中间格均显示斧头，其余格子为瓢虫或行李箱，故目标为这两个斧头格子。",
+  "uncertainties": [
+    "九宫格各格边界为估算值，可能存在轻微像素偏差"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "latency_ms": 159379.53,
+  "error_type": null,
+  "error_message": null
+}

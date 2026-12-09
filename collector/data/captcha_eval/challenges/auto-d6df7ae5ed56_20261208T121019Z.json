@@ -1,0 +1,97 @@
+{
+  "timestamp_utc": "2026-12-08T12:10:19+00:00",
+  "challenge_id": "auto-d6df7ae5ed56",
+  "status": "uncertain",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-d6df7ae5ed56_20261208T120818Z.png",
+  "image_width": 1440,
+  "image_height": 960,
+  "prompt_text": "智能验证检测中 由极验提供技术支持",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-d6df7ae5ed56\",\n  \"objects\": [\n    {\"label\": \"智能验证检测弹窗\", \"color\": \"白色背景，蓝色图标\", \"shape\": \"矩形弹窗\", \"spatial_relation\": \"位于页面中央，覆盖在企业详情表格之上\", \"bbox\": {\"x\": 608, \"y\": 405, \"width\": 224, \"height\": 150}},\n    {\"label\": \"蓝色验证图标\", \"color\": \"蓝色\", \"shape\": \"方形带盾牌/锁形图标\", \"spatial_relation\": \"弹窗内上部居中\", \"bbox\": {\"x\": 705, \"y\": 438, \"width\": 30, \"height\": 30}},\n    {\"label\": \"提示文字-智能验证检测中\", \"color\": \"灰色\", \"shape\": \"文本\", \"spatial_relation\": \"弹窗中部\", \"bbox\": {\"x\": 660, \"y\": 478, \"width\": 120, \"height\": 20}},\n    {\"label\": \"技术支持文字-由极验提供技术支持\", \"color\": \"浅灰色\", \"shape\": \"文本\", \"spatial_relation\": \"弹窗下部\", \"bbox\": {\"x\": 660, \"y\": 535, \"width\": 120, \"height\": 18}}\n  ],\n  \"target_prediction\": null,\n  \"confidence\": 0.3,\n  \"reasoning_summary\": \"截图显示极验智能验证的加载/检测状态弹窗，仅包含蓝色图标与“智能验证检测中”“由极验提供技术支持”文字，属于自动检测过程，未呈现可交互的验证码目标（如点选、拖拽、滑块等），题目文字也未指定具体操作目标，因此无法确定唯一目标区域。\",\n  \"uncertainties\": [\n    \"当前为验证检测中的加载状态，未出现可交互的验证元素，无法判断用户应操作的目标位置。\",\n    \"题目文字仅为状态描述，未包含明确的操作指令或目标对象，存在多义性。\",\n    \"无法可靠推断 target_prediction，故设为 null。\"\n  ]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-d6df7ae5ed56",
+    "objects": [
+      {
+        "label": "智能验证检测弹窗",
+        "color": "白色背景，蓝色图标",
+        "shape": "矩形弹窗",
+        "spatial_relation": "位于页面中央，覆盖在企业详情表格之上",
+        "bbox": {
+          "x": 608,
+          "y": 405,
+          "width": 224,
+          "height": 150
+        }
+      },
+      {
+        "label": "蓝色验证图标",
+        "color": "蓝色",
+        "shape": "方形带盾牌/锁形图标",
+        "spatial_relation": "弹窗内上部居中",
+        "bbox": {
+          "x": 705,
+          "y": 438,
+          "width": 30,
+          "height": 30
+        }
+      },
+      {
+        "label": "提示文字-智能验证检测中",
+        "color": "灰色",
+        "shape": "文本",
+        "spatial_relation": "弹窗中部",
+        "bbox": {
+          "x": 660,
+          "y": 478,
+          "width": 120,
+          "height": 20
+        }
+      },
+      {
+        "label": "技术支持文字-由极验提供技术支持",
+        "color": "浅灰色",
+        "shape": "文本",
+        "spatial_relation": "弹窗下部",
+        "bbox": {
+          "x": 660,
+          "y": 535,
+          "width": 120,
+          "height": 18
+        }
+      }
+    ],
+    "target_prediction": null,
+    "confidence": 0.3,
+    "reasoning_summary": "截图显示极验智能验证的加载/检测状态弹窗，仅包含蓝色图标与“智能验证检测中”“由极验提供技术支持”文字，属于自动检测过程，未呈现可交互的验证码目标（如点选、拖拽、滑块等），题目文字也未指定具体操作目标，因此无法确定唯一目标区域。",
+    "uncertainties": [
+      "当前为验证检测中的加载状态，未出现可交互的验证元素，无法判断用户应操作的目标位置。",
+      "题目文字仅为状态描述，未包含明确的操作指令或目标对象，存在多义性。",
+      "无法可靠推断 target_prediction，故设为 null。"
+    ]
+  },
+  "target_prediction": null,
+  "confidence": 0.3,
+  "reasoning_summary": "截图显示极验智能验证的加载/检测状态弹窗，仅包含蓝色图标与“智能验证检测中”“由极验提供技术支持”文字，属于自动检测过程，未呈现可交互的验证码目标（如点选、拖拽、滑块等），题目文字也未指定具体操作目标，因此无法确定唯一目标区域。",
+  "uncertainties": [
+    "当前为验证检测中的加载状态，未出现可交互的验证元素，无法判断用户应操作的目标位置。",
+    "题目文字仅为状态描述，未包含明确的操作指令或目标对象，存在多义性。",
+    "无法可靠推断 target_prediction，故设为 null。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "latency_ms": 120788.05,
+  "error_type": null,
+  "error_message": null
+}

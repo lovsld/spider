@@ -1,0 +1,18 @@
+{
+  "updated_at_utc": "2026-12-08T12:42:20+00:00",
+  "records": 0,
+  "complete": 0,
+  "dedup_skipped": 0,
+  "last_company": null,
+  "source_query": {
+    "qualification": "建筑工程施工总承包一级",
+    "province": "山东",
+    "city": "",
+    "county": "",
+    "code": "D101A",
+    "category": "建筑业企业资质"
+  },
+  "pages_seen": 1,
+  "overflow": false,
+  "status": "complete"
+}

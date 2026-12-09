@@ -62,6 +62,14 @@ try:
     from filters import QueryCombo
 except ImportError:  # when imported as a package/module from repo root
     from collector.filters import QueryCombo  # type: ignore
+
+try:
+    from captcha_eval import evaluate_captcha_on_page
+except ImportError:
+    try:
+        from collector.captcha_eval import evaluate_captcha_on_page  # type: ignore
+    except Exception:
+        evaluate_captcha_on_page = None  # type: ignore
 CURRENT_COMBO: QueryCombo | None = None
 
 SECTIONS = (
@@ -91,8 +99,50 @@ CAPTCHA_JS = """
   const dialog = document.querySelector('.captchaDilaog');
   const wrap = dialog && dialog.closest('.el-dialog__wrapper');
   if (wrap && shown(wrap)) return true;
-  const geetest = document.querySelector('.geetest_panel, .nc_wrapper');
+  const geetest = document.querySelector('.geetest_panel_box, .geetest_panel, .nc_wrapper');
   return !!(geetest && shown(geetest));
+}
+"""
+
+REVERIFY_PROMPT_JS = """
+(shouldClick) => {
+  function shown(el) {
+    let node = el;
+    while (node && node !== document.documentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      node = node.parentElement;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 8 && rect.height > 8;
+  }
+  const geetest = document.querySelector('.geetest_panel_box, .geetest_panel, .nc_wrapper');
+  if (geetest && shown(geetest)) return {present: false, clicked: false};
+  for (const wrap of document.querySelectorAll('.el-dialog__wrapper, .captchaDilaog, .el-message-box__wrapper')) {
+    if (!shown(wrap)) continue;
+    const text = (wrap.innerText || '').replace(/\\s+/g, ' ').trim();
+    if (!(/验证已过期|停留在当前页面/.test(text) || (/重新.*验证/.test(text) && /当前页面/.test(text)))) continue;
+    const hasVisual = [...wrap.querySelectorAll('canvas, img, iframe')].some((el) => {
+      if (!shown(el)) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.height > 40;
+    });
+    if (hasVisual) continue;
+    if (!shouldClick) return {present: true, clicked: false};
+    const candidates = [...wrap.querySelectorAll('button, [role="button"], a, span')];
+    const exact = candidates.find(
+      (el) => shown(el) && /^\\s*重新\\s*验证\\s*$/.test((el.innerText || el.textContent || '').trim())
+    );
+    const fallback = exact || candidates.find(
+      (el) => shown(el) && /重新\\s*验证/.test((el.innerText || el.textContent || '').trim())
+    );
+    if (fallback) {
+      fallback.click();
+      return {present: true, clicked: true};
+    }
+    return {present: true, clicked: false};
+  }
+  return {present: false, clicked: false};
 }
 """
 
@@ -399,20 +449,161 @@ class CaptchaBlocked(Exception):
 # Seconds a worker waits for a human to clear a captcha before parking
 # the combo. None = wait forever (single-combo mode and --attend).
 CAPTCHA_GRACE_SECONDS: float | None = None
+REVERIFY_WAIT_SECONDS = 6.0
+REVERIFY_RETRY_WAIT_SECONDS = 5.0
+
+
+def _click_reverify_button_once(page: Page) -> bool:
+    """Trigger '重新验证' using a real Playwright click (trusted mouse event),
+    falling back to JS click only when locator API is unavailable."""
+    try:
+        prompt_state = page.evaluate(REVERIFY_PROMPT_JS, False)
+    except Exception:
+        return False
+    if not (isinstance(prompt_state, dict) and prompt_state.get("present")):
+        return False
+
+    if hasattr(page, "locator"):
+        try:
+            page.wait_for_timeout(250)
+        except Exception:
+            pass
+        for selector in (
+            ".el-dialog__wrapper:visible button",
+            ".captchaDilaog button",
+            ".el-message-box__wrapper:visible button",
+            ".el-dialog__wrapper:visible [role='button']",
+            ".el-dialog__wrapper:visible span",
+        ):
+            for pattern in (re.compile(r"^\s*重新\s*验证\s*$"), re.compile(r"重新\s*验证")):
+                try:
+                    btn = page.locator(selector).filter(has_text=pattern).first
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click(timeout=3_000)
+                        return True
+                except Exception:
+                    continue
+
+    try:
+        res = page.evaluate(REVERIFY_PROMPT_JS, True)
+    except Exception:
+        return False
+    return bool(isinstance(res, dict) and res.get("clicked"))
+
+
+def _wait_for_captcha_after_reverify(page: Page, timeout_seconds: float = 6.0) -> str:
+    """Wait after clicking '重新验证'. Returns 'captcha' | 'still_prompt' | 'none'."""
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            page.wait_for_timeout(250)
+        except Exception:
+            time.sleep(0.25)
+        try:
+            still_prompt = page.evaluate(REVERIFY_PROMPT_JS, False)
+        except Exception:
+            still_prompt = None
+        if isinstance(still_prompt, dict) and still_prompt.get("present"):
+            continue
+        if captcha_present(page):
+            return "captcha"
+    try:
+        still_prompt = page.evaluate(REVERIFY_PROMPT_JS, False)
+    except Exception:
+        still_prompt = None
+    if isinstance(still_prompt, dict) and still_prompt.get("present"):
+        return "still_prompt"
+    return "captcha" if captcha_present(page) else "none"
+
+
+def _retry_geetest_error_if_present(page: Page) -> bool:
+    """Click Geetest's '网络超时 / 请点击此处重试' banner if it appears."""
+    if not hasattr(page, "locator"):
+        return False
+    try:
+        err = page.locator(".geetest_panel_error:visible").first
+        if err.count() > 0 and err.is_visible():
+            err.click(timeout=2_000)
+            print("[verification] 极验加载超时，已自动点击“重试”。")
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def click_reverify_button_if_present(page: Page, *, allow_reload: bool = False) -> bool:
+    """Click the session-expired '重新验证' confirmation button so the actual
+    verification dialog opens without manual clicking. Never clicks or solves
+    the verification challenge itself."""
+    if not _click_reverify_button_once(page):
+        return False
+    print("[verification] 检测到“验证已过期”确认弹窗，已自动点击“重新验证”，等待验证码弹窗出现...")
+    outcome = _wait_for_captcha_after_reverify(page, timeout_seconds=REVERIFY_WAIT_SECONDS)
+    if outcome == "captcha":
+        return True
+
+    if outcome == "still_prompt" and _click_reverify_button_once(page):
+        print("[verification] “重新验证”弹窗未跳转，再次自动点击...")
+        outcome = _wait_for_captcha_after_reverify(page, timeout_seconds=REVERIFY_RETRY_WAIT_SECONDS)
+        if outcome == "captcha":
+            return True
+
+    page_url = str(getattr(page, "url", "") or "")
+    should_reload = allow_reload and hasattr(page, "reload") and (
+        outcome == "still_prompt" or "/detail" in page_url
+    )
+    if should_reload:
+        print("[verification] 点击“重新验证”后未弹出验证码，尝试刷新页面恢复...")
+        try:
+            page.reload(wait_until="commit", timeout=30_000)
+            wait_deadline = time.monotonic() + REVERIFY_RETRY_WAIT_SECONDS
+            while time.monotonic() < wait_deadline:
+                try:
+                    page.wait_for_timeout(300)
+                except Exception:
+                    time.sleep(0.3)
+                if _click_reverify_button_once(page):
+                    print("[verification] 刷新后再次自动点击“重新验证”，等待验证码弹窗出现...")
+                    if _wait_for_captcha_after_reverify(page, timeout_seconds=REVERIFY_WAIT_SECONDS) == "captcha":
+                        return True
+                    break
+                if captcha_present(page):
+                    return True
+        except Exception as exc:
+            print(f"[verification] 刷新页面恢复失败，继续原有流程: {exc}")
+    return True
 
 
 def require_human_captcha_resolution(page: Page) -> None:
+    reverify_clicked_at = 0.0
+    geetest_retry_at = 0.0
+    if click_reverify_button_if_present(page, allow_reload=True):
+        reverify_clicked_at = time.monotonic()
     if not captcha_present(page):
         return
     print("\n[verification] 验证已过期或安全验证已出现。")
     print("请在可见浏览器中人工完成验证。脚本不会点击验证码，完成后会自动继续。")
     notify_captcha()
+    ai_eval_done = True
+    if evaluate_captcha_on_page is not None:
+        initial_eval = evaluate_captcha_on_page(page)
+        ai_eval_done = not (isinstance(initial_eval, dict) and initial_eval.get("status") == "pre_captcha")
     deadline = (
         None
         if CAPTCHA_GRACE_SECONDS is None
         else time.monotonic() + CAPTCHA_GRACE_SECONDS
     )
     while captcha_present(page):
+        now = time.monotonic()
+        if now - reverify_clicked_at >= 5.0:
+            if click_reverify_button_if_present(page, allow_reload=False):
+                reverify_clicked_at = time.monotonic()
+        if now - geetest_retry_at >= 5.0:
+            if _retry_geetest_error_if_present(page):
+                geetest_retry_at = time.monotonic()
+        if not ai_eval_done and evaluate_captcha_on_page is not None:
+            poll_eval = evaluate_captcha_on_page(page)
+            ai_eval_done = not (isinstance(poll_eval, dict) and poll_eval.get("status") == "pre_captcha")
         if deadline is not None and time.monotonic() >= deadline:
             raise CaptchaBlocked(
                 f"验证码在 {CAPTCHA_GRACE_SECONDS:.0f} 秒宽限期内未被人工处理"
