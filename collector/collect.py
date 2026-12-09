@@ -443,7 +443,8 @@ class CaptchaBlocked(Exception):
     """A captcha stayed unresolved past the grace period. The combo is
     parked into the human queue (state flag needs_human) instead of
     blocking its worker; a person clears the queue later via --attend.
-    The captcha itself is never clicked or solved by the script."""
+    AI may attempt the predicted clicks first; any failure falls back
+    to human resolution."""
 
 
 # Seconds a worker waits for a human to clear a captcha before parking
@@ -582,12 +583,16 @@ def require_human_captcha_resolution(page: Page) -> None:
     if not captcha_present(page):
         return
     print("\n[verification] 验证已过期或安全验证已出现。")
-    print("请在可见浏览器中人工完成验证。脚本不会点击验证码，完成后会自动继续。")
-    notify_captcha()
     ai_eval_done = True
     if evaluate_captcha_on_page is not None:
         initial_eval = evaluate_captcha_on_page(page)
         ai_eval_done = not (isinstance(initial_eval, dict) and initial_eval.get("status") == "pre_captcha")
+        if not captcha_present(page):
+            print("[verification] 验证已自动完成，继续。")
+            pause(page)
+            return
+    print("AI 未能自动完成验证，请在可见浏览器中人工完成验证，完成后会自动继续。")
+    notify_captcha()
     deadline = (
         None
         if CAPTCHA_GRACE_SECONDS is None

@@ -6,7 +6,7 @@
 
 ```
 平台网站 (jzsc.mohurd.gov.cn)
-        │  公开筛选 + 详情页，可见浏览器，验证码人工处理
+        │  公开筛选 + 详情页，可见浏览器，验证码 AI 坐标点击 + 人工兜底
         ▼
 collector/  采集系统（Playwright）
         │  collector/data/*.json（每组合一份 + .state.json）

@@ -159,6 +159,7 @@ class AICaptchaPrediction:
     confidence: float | None
     reasoning_summary: str
     uncertainties: list[str] = field(default_factory=list)
+    click_points: list[dict[str, float]] = field(default_factory=list)
     is_uncertain: bool = False
     latency_ms: float = 0.0
 
@@ -170,6 +171,7 @@ class AICaptchaPrediction:
             "parsed_json": self.parsed_json,
             "objects": self.objects,
             "target_prediction": self.target_prediction,
+            "click_points": self.click_points,
             "confidence": self.confidence,
             "reasoning_summary": self.reasoning_summary,
             "uncertainties": self.uncertainties,
@@ -266,6 +268,78 @@ def _normalize_bbox(value: Any) -> dict[str, float] | None:
     return coords
 
 
+def _normalize_click_points(value: Any) -> list[dict[str, float]]:
+    """Parse model click coordinates: [{"x": 10, "y": 20}, ...] or [[10, 20], ...]."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return []
+    points: list[dict[str, float]] = []
+    for raw in value:
+        if isinstance(raw, dict):
+            x_raw, y_raw = raw.get("x"), raw.get("y")
+        elif isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            x_raw, y_raw = raw[0], raw[1]
+        else:
+            continue
+        if isinstance(x_raw, bool) or isinstance(y_raw, bool):
+            continue
+        try:
+            x, y = float(x_raw), float(y_raw)
+        except (TypeError, ValueError):
+            continue
+        points.append({"x": round(x, 2), "y": round(y, 2)})
+    return points
+
+
+def _center_of_bbox(bbox: dict[str, float]) -> dict[str, float]:
+    return {
+        "x": round(bbox["x"] + bbox["width"] / 2.0, 2),
+        "y": round(bbox["y"] + bbox["height"] / 2.0, 2),
+    }
+
+
+def _derive_click_points(
+    objects: list[dict[str, Any]],
+    target_prediction: dict[str, float] | None,
+) -> list[dict[str, float]]:
+    """Backward compatibility: older models return only bboxes, not click_points.
+
+    Prefer the centres of objects that fall inside target_prediction (the union
+    of all selected targets); otherwise fall back to the union bbox centre.
+    Without a target_prediction we never invent a click (the model is uncertain).
+    """
+    if target_prediction is None:
+        return []
+
+    left = target_prediction["x"]
+    top = target_prediction["y"]
+    right = left + target_prediction["width"]
+    bottom = top + target_prediction["height"]
+
+    points: list[dict[str, float]] = []
+    seen: set[tuple[float, float]] = set()
+    for obj in objects:
+        try:
+            bbox = _normalize_bbox(obj.get("bbox"))
+        except AIResponseFormatError:
+            continue
+        if bbox is None:
+            continue
+        center = _center_of_bbox(bbox)
+        if not (left <= center["x"] <= right and top <= center["y"] <= bottom):
+            continue
+        key = (center["x"], center["y"])
+        if key in seen:
+            continue
+        seen.add(key)
+        points.append(center)
+
+    if points:
+        return points
+    return [_center_of_bbox(target_prediction)]
+
+
 def _normalize_prediction_payload(
     parsed: dict[str, Any],
     *,
@@ -284,6 +358,9 @@ def _normalize_prediction_payload(
         raise AIResponseFormatError("objects 字段必须为数组")
 
     target_prediction = _normalize_bbox(parsed.get("target_prediction"))
+    click_points = _normalize_click_points(parsed.get("click_points"))
+    if not click_points:
+        click_points = _derive_click_points(objects, target_prediction)
 
     raw_confidence = parsed.get("confidence")
     confidence: float | None = None
@@ -303,7 +380,7 @@ def _normalize_prediction_payload(
     else:
         uncertainties = [str(raw_uncertainties).strip()] if str(raw_uncertainties).strip() else []
 
-    is_uncertain = target_prediction is None or (
+    is_uncertain = target_prediction is None or not click_points or (
         bool(uncertainties) and (confidence is None or confidence < 0.3)
     )
 
@@ -311,6 +388,7 @@ def _normalize_prediction_payload(
         "challenge_id": resolved_id,
         "objects": objects,
         "target_prediction": target_prediction,
+        "click_points": click_points,
         "confidence": confidence,
         "reasoning_summary": reasoning_summary,
         "uncertainties": uncertainties,
@@ -322,6 +400,7 @@ def _normalize_prediction_payload(
         parsed_json=normalized_json,
         objects=objects,
         target_prediction=target_prediction,
+        click_points=click_points,
         confidence=confidence,
         reasoning_summary=reasoning_summary,
         uncertainties=uncertainties,
@@ -347,13 +426,21 @@ def build_messages(
         "x 与 width 范围为 [0, image_width]，y 与 height 范围为 [0, image_height]。\n"
         "2. 如果图片模糊、题目缺失、存在多义性或你无法可靠判断目标区域，"
         "必须明确说明无法判断：将 target_prediction 设为 null，"
-        "在 uncertainties 中写明具体原因，并给出较低 confidence，严禁强制猜测。\n"
-        "3. 仅输出 JSON 对象，不要附加额外解释文本。"
+        "click_points 设为空数组，在 uncertainties 中写明具体原因，并给出较低 confidence，严禁强制猜测。\n"
+        "3. 九宫格点选类验证码可能有多个目标，必须逐个给出目标 bbox 与点击坐标；"
+        "题目要求按顺序点击时，click_points 必须按题目顺序排列。\n"
+        "4. 仅输出 JSON 对象，不要附加额外解释文本。"
     )
     user_instruction = (
         f"challenge_id: {challenge_id}\n"
         f"图片尺寸: width={image_width}, height={image_height} (单位: px)\n"
         f"验证码题目文字: {prompt_text or '(未提取到明确题目文字，请结合截图判断；若无法判断请返回 null)'}\n\n"
+        "补充要求：\n"
+        "- objects 只列出题目要求点选的目标对象（不要列出干扰项）；每个目标一个对象。\n"
+        "- click_points 给出需要依次点击的像素坐标，每个目标是其 bbox 的中心点；"
+        "若题目要求“按顺序点击”，click_points 的顺序必须与题目要求的顺序一致。\n"
+        "- 没有任何目标、无法确认目标或无法给出可靠坐标时，target_prediction 与 "
+        "click_points 都返回空值（null / 空数组），不要猜测。\n\n"
         "请严格按以下 JSON 结构输出：\n"
         "{\n"
         f'  "challenge_id": "{challenge_id}",\n'
@@ -362,6 +449,7 @@ def build_messages(
         '"spatial_relation": "空间关系", "bbox": {"x": 0, "y": 0, "width": 0, "height": 0}}\n'
         "  ],\n"
         '  "target_prediction": {"x": 320, "y": 180, "width": 80, "height": 70},\n'
+        '  "click_points": [{"x": 360, "y": 215}],\n'
         '  "confidence": 0.92,\n'
         '  "reasoning_summary": "识别结果摘要",\n'
         '  "uncertainties": []\n'

@@ -1,13 +1,15 @@
 """Adversarial CAPTCHA evaluation, Ground Truth scoring, and reporting.
 
-Passively observes CAPTCHAs when Playwright pauses for human resolution:
+Observes CAPTCHAs when Playwright pauses for human resolution and can then
+click the coordinates returned by the remote vision model:
 1. Captures screenshot + image dimensions + prompt text + challenge_id.
 2. Calls the remote AI vision client (never sending Ground Truth).
-3. Independently fetches Ground Truth from a test server or local file.
-4. Scores target localization and attribute recognition metrics.
-5. Saves per-challenge records and aggregated JSON/Markdown reports.
+3. Clicks each returned target coordinate and then the Geetest "确认" button.
+4. Independently fetches Ground Truth from a test server or local file.
+5. Scores target localization and attribute recognition metrics.
+6. Saves per-challenge records and aggregated JSON/Markdown reports.
 
-Any failure degrades cleanly without disrupting human CAPTCHA resolution.
+Any failure degrades cleanly to the human CAPTCHA flow.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import tempfile
 import time
@@ -830,6 +833,277 @@ def fetch_ground_truth(
     return None
 
 
+CONFIRM_BUTTON_JS = """
+() => {
+  function shown(el) {
+    if (!el) return false;
+    let node = el;
+    while (node && node !== document.documentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      node = node.parentElement;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 8 && rect.height > 8;
+  }
+  const roots = [
+    document.querySelector('.geetest_panel_box'),
+    document.querySelector('.geetest_panel'),
+    document.querySelector('.captchaDilaog')
+  ].filter(Boolean);
+  const root = roots.find(shown) || document;
+  const preferred = root.querySelector('.geetest_btn, .geetest_btn_click, .geetest_confirm');
+  let target = preferred && shown(preferred) ? preferred : null;
+  if (!target) {
+    const candidates = [...root.querySelectorAll('button, [role="button"], a, span')];
+    target = candidates.find((el) => {
+      if (!shown(el)) return false;
+      const text = (el.innerText || el.textContent || '').replace(/\\s+/g, '');
+      return text === '确认';
+    }) || null;
+  }
+  if (!target) {
+    const buttons = [...root.querySelectorAll('button')];
+    target = buttons.find((el) => shown(el) && /确认/.test(el.innerText || el.textContent || '')) || null;
+  }
+  if (!target) return null;
+  const r = target.getBoundingClientRect();
+  return {
+    x: r.x + r.width / 2,
+    y: r.y + r.height / 2,
+    width: r.width,
+    height: r.height,
+    text: (target.innerText || target.textContent || '').trim().slice(0, 20),
+  };
+}
+"""
+
+
+def auto_solve_enabled() -> bool:
+    """Whether the AI click coordinates should actually be clicked.
+
+    Defaults to enabled: the caller only reaches this after a CAPTCHA was
+    detected and AI inference produced a confident prediction. Set
+    CAPTCHA_AUTO_SOLVE=0 to go back to pure human resolution.
+    """
+    raw = (os.environ.get("CAPTCHA_AUTO_SOLVE") or "").strip().lower()
+    if not raw:
+        return True
+    return raw not in {"0", "false", "no", "off"}
+
+
+def auto_solve_min_confidence() -> float:
+    raw = (os.environ.get("CAPTCHA_AUTO_SOLVE_MIN_CONFIDENCE") or "").strip()
+    if not raw:
+        return 0.5
+    try:
+        value = float(raw)
+    except ValueError:
+        return 0.5
+    return max(0.0, min(1.0, value))
+
+
+def _prediction_clicks(prediction: Any) -> tuple[list[dict[str, float]], float | None, bool]:
+    if prediction is None:
+        return [], None, True
+    if isinstance(prediction, dict):
+        points = prediction.get("click_points") or []
+        confidence = prediction.get("confidence")
+        uncertain = bool(prediction.get("is_uncertain"))
+    else:
+        points = getattr(prediction, "click_points", []) or []
+        confidence = getattr(prediction, "confidence", None)
+        uncertain = bool(getattr(prediction, "is_uncertain", False))
+    normalized: list[dict[str, float]] = []
+    for point in points:
+        if not isinstance(point, dict):
+            continue
+        try:
+            normalized.append({"x": float(point["x"]), "y": float(point["y"])})
+        except (KeyError, TypeError, ValueError):
+            continue
+    try:
+        conf = float(confidence) if confidence is not None else None
+    except (TypeError, ValueError):
+        conf = None
+    return normalized, conf, uncertain
+
+
+def image_point_to_page(
+    point: dict[str, float],
+    capture: dict[str, Any],
+) -> tuple[float, float] | None:
+    """Map a screenshot-pixel coordinate back to viewport CSS coordinates.
+
+    Screenshots may be clipped to the CAPTCHA container and can be scaled by
+    devicePixelRatio, so use image_width / clip.width instead of assuming 1:1.
+    """
+    try:
+        image_width = float(capture.get("image_width") or 0)
+        image_height = float(capture.get("image_height") or 0)
+        x = float(point["x"])
+        y = float(point["y"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if image_width <= 0 or image_height <= 0:
+        return None
+    if not (0.0 <= x <= image_width and 0.0 <= y <= image_height):
+        return None
+
+    clip = capture.get("clip")
+    if not isinstance(clip, dict):
+        rect = capture.get("rect")
+        if isinstance(rect, dict):
+            clip = {
+                "x": max(0.0, float(rect.get("x") or 0.0)),
+                "y": max(0.0, float(rect.get("y") or 0.0)),
+                "width": float(rect.get("width") or 0.0),
+                "height": float(rect.get("height") or 0.0),
+            }
+    if isinstance(clip, dict):
+        clip_width = float(clip.get("width") or 0.0)
+        clip_height = float(clip.get("height") or 0.0)
+        if clip_width > 8 and clip_height > 8:
+            scale_x = image_width / clip_width
+            scale_y = image_height / clip_height
+            return (
+                float(clip.get("x") or 0.0) + x / scale_x,
+                float(clip.get("y") or 0.0) + y / scale_y,
+            )
+
+    dpr = float(capture.get("dpr") or 1.0)
+    if dpr <= 0:
+        dpr = 1.0
+    return x / dpr, y / dpr
+
+
+def _capture_still_current(page: Any, capture: dict[str, Any]) -> bool:
+    """Guard against clicking stale coordinates after a slow AI inference."""
+    try:
+        meta = page.evaluate(
+            CAPTURE_META_JS,
+            {
+                "container": (os.environ.get("CAPTCHA_SELECTOR") or "").strip(),
+                "prompt": (os.environ.get("CAPTCHA_PROMPT_SELECTOR") or "").strip(),
+            },
+        )
+    except Exception:
+        # Cannot re-check; the caller still verifies CAPTCHA presence.
+        return True
+    if not isinstance(meta, dict) or not meta.get("found"):
+        return False
+    if meta.get("is_pre_captcha_prompt"):
+        return False
+
+    expected_id = str(capture.get("challenge_id") or "").strip()
+    current_id = str(meta.get("challenge_id") or "").strip()
+    if expected_id and not expected_id.startswith("auto-") and current_id:
+        return expected_id == current_id
+
+    expected_prompt = re.sub(r"\s+", " ", str(capture.get("prompt_text") or "")).strip()
+    current_prompt = re.sub(r"\s+", " ", str(meta.get("prompt_text") or "")).strip()
+    if expected_prompt and current_prompt and expected_prompt != current_prompt:
+        return False
+
+    # Auto challenge IDs are content hashes. For those, compare the current
+    # screenshot with the one sent to the AI so that a refreshed challenge with
+    # the same prompt never receives clicks at stale coordinates.
+    expected_hash = str(capture.get("image_sha256") or "")
+    if expected_id.startswith("auto-") and expected_hash and hasattr(page, "screenshot"):
+        try:
+            clip = capture.get("clip")
+            if isinstance(clip, dict) and clip.get("width", 0) > 8:
+                current_png = page.screenshot(type="png", clip=clip, timeout=5_000)
+            else:
+                current_png = page.screenshot(type="png", timeout=5_000)
+            if hashlib.sha256(current_png).hexdigest() != expected_hash:
+                return False
+        except Exception:
+            pass
+    return True
+
+
+def click_captcha_with_prediction(
+    page: Any,
+    capture: dict[str, Any],
+    prediction: Any,
+    *,
+    min_confidence: float | None = None,
+    result_timeout: float = 8.0,
+) -> dict[str, Any]:
+    """Click every predicted target, then click the Geetest '确认' button.
+
+    Any abnormal situation returns a non-'solved' status instead of raising;
+    the caller falls back to the original human-resolution flow.
+    """
+    if not auto_solve_enabled():
+        return {"status": "disabled"}
+    if not (hasattr(page, "mouse") and getattr(page, "mouse", None) is not None):
+        return {"status": "skipped", "reason": "no_mouse_control"}
+
+    points, confidence, uncertain = _prediction_clicks(prediction)
+    threshold = auto_solve_min_confidence() if min_confidence is None else min_confidence
+    if uncertain:
+        return {"status": "skipped", "reason": "uncertain"}
+    if not points:
+        return {"status": "skipped", "reason": "no_click_points"}
+    if confidence is None or confidence < threshold:
+        return {
+            "status": "skipped",
+            "reason": "low_confidence",
+            "confidence": confidence,
+            "threshold": threshold,
+        }
+    if not _page_still_has_captcha(page):
+        return {"status": "aborted", "reason": "captcha_gone"}
+    if not _capture_still_current(page, capture):
+        return {"status": "aborted", "reason": "challenge_changed"}
+
+    mapped: list[dict[str, float]] = []
+    for point in points:
+        page_point = image_point_to_page(point, capture)
+        if page_point is None:
+            continue
+        mapped.append({"x": round(page_point[0], 2), "y": round(page_point[1], 2)})
+    if not mapped:
+        return {"status": "skipped", "reason": "unmappable_click_points"}
+
+    for click in mapped:
+        if not _page_still_has_captcha(page):
+            return {"status": "solved", "reason": "captcha_gone", "clicks": mapped}
+        try:
+            page.mouse.click(click["x"], click["y"])
+        except Exception as exc:
+            return {"status": "failed", "reason": f"click_error: {exc}", "clicks": mapped}
+        delay = random.uniform(0.5, 0.8)
+        try:
+            page.wait_for_timeout(int(delay * 1000))
+        except Exception:
+            time.sleep(delay)
+
+    try:
+        confirm = page.evaluate(CONFIRM_BUTTON_JS)
+    except Exception as exc:
+        return {"status": "failed", "reason": f"confirm_lookup_error: {exc}", "clicks": mapped}
+    if not isinstance(confirm, dict):
+        return {"status": "failed", "reason": "confirm_button_not_found", "clicks": mapped}
+
+    try:
+        page.mouse.click(float(confirm.get("x", 0.0)), float(confirm.get("y", 0.0)))
+    except Exception as exc:
+        return {"status": "failed", "reason": f"confirm_click_error: {exc}", "clicks": mapped}
+
+    deadline = time.monotonic() + max(1.0, result_timeout)
+    while time.monotonic() < deadline:
+        try:
+            page.wait_for_timeout(200)
+        except Exception:
+            time.sleep(0.2)
+        if not _page_still_has_captcha(page):
+            return {"status": "solved", "clicks": mapped}
+    return {"status": "failed", "reason": "captcha_still_visible", "clicks": mapped}
+
+
 def _page_still_has_captcha(page: Any) -> bool:
     try:
         return bool(
@@ -896,6 +1170,7 @@ def capture_captcha_challenge(page: Any) -> dict[str, Any] | None:
 
     screenshot_bytes: bytes | None = None
     rect = meta.get("rect")
+    used_clip: dict[str, float] | None = None
     try:
         if isinstance(rect, dict) and rect.get("width", 0) > 8 and rect.get("height", 0) > 8:
             clip = {
@@ -904,6 +1179,7 @@ def capture_captcha_challenge(page: Any) -> dict[str, Any] | None:
                 "width": float(rect["width"]),
                 "height": float(rect["height"]),
             }
+            used_clip = clip
             screenshot_bytes = page.screenshot(type="png", clip=clip, timeout=5_000)
         else:
             screenshot_bytes = page.screenshot(type="png", timeout=5_000)
@@ -934,7 +1210,9 @@ def capture_captcha_challenge(page: Any) -> dict[str, Any] | None:
         "image_width": image_width,
         "image_height": image_height,
         "rect": rect,
+        "clip": used_clip,
         "dpr": meta.get("dpr", 1),
+        "image_sha256": hashlib.sha256(screenshot_bytes).hexdigest(),
     }
 
 
@@ -1018,8 +1296,10 @@ class CaptchaEvaluator:
         image_bytes: bytes,
         image_width: int | None = None,
         image_height: int | None = None,
+        page: Any = None,
+        capture: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Run one end-to-end passive evaluation and persist results."""
+        """Run one end-to-end evaluation; optionally click the predicted coordinates."""
         if not self.client.config.enabled:
             return {"status": "disabled", "challenge_id": challenge_id}
 
@@ -1066,9 +1346,7 @@ class CaptchaEvaluator:
         )
 
         # Ground Truth is fetched independently AFTER AI inference and never sent to AI.
-        ground_truth = self.gt_fetcher(challenge_id)
         pred_dict = prediction.parsed_json if prediction is not None else None
-        evaluation = evaluate_prediction(pred_dict, ground_truth)
 
         if prediction is None:
             status = "error"
@@ -1076,6 +1354,23 @@ class CaptchaEvaluator:
             status = "uncertain"
         else:
             status = "evaluated"
+
+        auto_click: dict[str, Any] | None = None
+        if status == "evaluated" and page is not None and capture is not None:
+            auto_click = click_captcha_with_prediction(page, capture, prediction)
+            if auto_click.get("status") == "solved":
+                print(
+                    f"[ai-eval] Challenge={challenge_id} 已按 AI 坐标自动点击并通过验证"
+                    f"（clicks={auto_click.get('clicks')}）。"
+                )
+            elif auto_click.get("status") not in {"disabled", "skipped"}:
+                print(
+                    f"[ai-eval] Challenge={challenge_id} 自动点击未通过"
+                    f"（{auto_click.get('status')}: {auto_click.get('reason')}），降级回人工流程。"
+                )
+
+        ground_truth = self.gt_fetcher(challenge_id)
+        evaluation = evaluate_prediction(pred_dict, ground_truth)
 
         difficulty = "unknown"
         question_type = "unknown"
@@ -1097,11 +1392,13 @@ class CaptchaEvaluator:
             "raw_output": prediction.raw_output if prediction else None,
             "parsed_json": prediction.parsed_json if prediction else None,
             "target_prediction": prediction.target_prediction if prediction else None,
+            "click_points": prediction.click_points if prediction else [],
             "confidence": prediction.confidence if prediction else None,
             "reasoning_summary": prediction.reasoning_summary if prediction else None,
             "uncertainties": prediction.uncertainties if prediction else [],
             "ground_truth": ground_truth,
             "evaluation": evaluation,
+            "auto_click": auto_click,
             "latency_ms": round(elapsed_ms, 2),
             "error_type": error_type,
             "error_message": error_message,
@@ -1152,6 +1449,8 @@ class CaptchaEvaluator:
             image_bytes=capture["image_bytes"],
             image_width=capture["image_width"],
             image_height=capture["image_height"],
+            page=page,
+            capture=capture,
         )
 
 

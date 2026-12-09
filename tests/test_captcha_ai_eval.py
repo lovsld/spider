@@ -291,6 +291,238 @@ def test_scoring_all_seven_metrics_and_reports():
         assert "按难度分析" in md and "按题型分析" in md
 
 
+def test_ai_client_derives_click_points_from_target_objects():
+    """Older model output only has bboxes; clicks must use each target centre,
+    not the centre of the union bbox (which can fall between two tiles)."""
+    client = ai_mod.AICaptchaClient(
+        ai_mod.AIConfig(api_base="http://127.0.0.1:12345/v1", model="deepseek-v4.1"),
+        urlopen=lambda _req, timeout=None: _FakeHTTPResponse({
+            "choices": [{
+                "message": {
+                    "content": json.dumps({
+                        "challenge_id": "multi-1",
+                        "objects": [
+                            {"label": "斧头", "bbox": {"x": 110, "y": 150, "width": 100, "height": 100}},
+                            {"label": "斧头", "bbox": {"x": 110, "y": 250, "width": 100, "height": 100}},
+                        ],
+                        "target_prediction": {"x": 110, "y": 150, "width": 100, "height": 200},
+                        "confidence": 0.9,
+                        "reasoning_summary": "两个斧头",
+                        "uncertainties": [],
+                    })
+                }
+            }]
+        }),
+    )
+    pred = client.analyze_captcha(image_bytes=_make_png(320, 412), prompt_text="请选中所有斧头", challenge_id="multi-1")
+    assert pred.click_points == [{"x": 160.0, "y": 200.0}, {"x": 160.0, "y": 300.0}]
+    assert pred.is_uncertain is False
+
+    # Explicit click_points (and click order) must be preserved verbatim.
+    explicit = ai_mod._normalize_prediction_payload(
+        {
+            "challenge_id": "ordered-1",
+            "objects": [],
+            "target_prediction": {"x": 0, "y": 0, "width": 300, "height": 300},
+            "click_points": [{"x": 250, "y": 50}, [50, 250]],
+            "confidence": 0.8,
+            "uncertainties": [],
+        },
+        challenge_id="ordered-1",
+        model="test",
+        raw_output="{}",
+        latency_ms=1.0,
+    )
+    assert explicit.click_points == [{"x": 250.0, "y": 50.0}, {"x": 50.0, "y": 250.0}]
+
+
+def test_click_captcha_maps_screenshot_coords_and_confirms():
+    """Screenshot is clipped + dpr-scaled; click points must map to CSS coords,
+    in order, followed by the Geetest confirm button."""
+    capture = {
+        "challenge_id": "sess-1",
+        "prompt_text": "请选中下图中所有的：斧头",
+        "image_width": 400,
+        "image_height": 600,
+        "rect": {"x": 100, "y": 50, "width": 200, "height": 300},
+        "clip": {"x": 100, "y": 50, "width": 200, "height": 300},
+        "dpr": 2,
+    }
+    prediction = {
+        "click_points": [{"x": 100, "y": 150}, {"x": 300, "y": 450}],
+        "confidence": 0.9,
+        "is_uncertain": False,
+    }
+
+    class _FakeMouse:
+        def __init__(self, page):
+            self._page = page
+
+        def click(self, x, y):
+            self._page.clicks.append((round(x, 2), round(y, 2)))
+            # Clicking the confirm button solves the challenge.
+            if (round(x, 2), round(y, 2)) == (250.0, 400.0):
+                self._page.present = False
+
+    class _FakePage:
+        def __init__(self):
+            self.present = True
+            self.clicks = []
+            self.mouse = _FakeMouse(self)
+
+        def evaluate(self, script, *_args):
+            if "geetest_btn" in script:
+                return {"x": 250, "y": 400, "width": 80, "height": 40, "text": "确认"}
+            if "customSelectors" in script:
+                return {
+                    "found": True,
+                    "is_pre_captcha_prompt": False,
+                    "challenge_id": "sess-1",
+                    "prompt_text": "请选中下图中所有的：斧头",
+                }
+            return self.present
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    page = _FakePage()
+    result = eval_mod.click_captcha_with_prediction(page, capture, prediction)
+    assert result["status"] == "solved"
+    assert page.clicks == [(150.0, 125.0), (250.0, 275.0), (250.0, 400.0)]
+
+
+def test_click_captcha_skips_low_confidence_and_stale_challenge():
+    capture = {
+        "challenge_id": "sess-2",
+        "prompt_text": "请选中斧头",
+        "image_width": 100,
+        "image_height": 100,
+        "rect": {"x": 0, "y": 0, "width": 100, "height": 100},
+        "dpr": 1,
+    }
+
+    class _Page:
+        present = True
+
+        def __init__(self):
+            self.clicks = []
+
+            class _Mouse:
+                def click(self, x, y):
+                    self_outer.clicks.append((x, y))
+            self_outer = self
+            self.mouse = _Mouse()
+
+        def evaluate(self, script, *_args):
+            if "customSelectors" in script:
+                return {"found": True, "is_pre_captcha_prompt": False, "challenge_id": "sess-2",
+                        "prompt_text": "请选中斧头"}
+            return True
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    page = _Page()
+    low = eval_mod.click_captcha_with_prediction(
+        page, capture, {"click_points": [{"x": 50, "y": 50}], "confidence": 0.2}
+    )
+    assert low["status"] == "skipped" and low["reason"] == "low_confidence"
+    assert page.clicks == []
+
+    # Challenge changed between screenshot and click -> never click stale coords.
+    stale = eval_mod.click_captcha_with_prediction(
+        page,
+        {**capture, "challenge_id": "old-session"},
+        {"click_points": [{"x": 50, "y": 50}], "confidence": 0.9},
+    )
+    assert stale["status"] == "aborted" and stale["reason"] == "challenge_changed"
+    assert page.clicks == []
+
+
+def test_evaluate_challenge_clicks_after_inference_and_records_result():
+    """End-to-end: evaluate_challenge must click, add auto_click, keep metrics."""
+    from types import SimpleNamespace
+
+    class _FakeClient:
+        config = SimpleNamespace(enabled=True, model="test-model")
+
+        def analyze_captcha(self, **_kwargs):
+            return ai_mod.AICaptchaPrediction(
+                challenge_id="click-1",
+                model="test-model",
+                raw_output="{}",
+                parsed_json={
+                    "challenge_id": "click-1",
+                    "objects": [],
+                    "target_prediction": {"x": 10, "y": 10, "width": 80, "height": 80},
+                    "click_points": [{"x": 50, "y": 50}],
+                    "confidence": 0.9,
+                    "uncertainties": [],
+                },
+                objects=[],
+                target_prediction={"x": 10.0, "y": 10.0, "width": 80.0, "height": 80.0},
+                click_points=[{"x": 50.0, "y": 50.0}],
+                confidence=0.9,
+                reasoning_summary="",
+                latency_ms=1.0,
+            )
+
+    class _Mouse:
+        def __init__(self, page):
+            self._page = page
+
+        def click(self, x, y):
+            self._page.clicks.append((x, y))
+            if (x, y) == (200.0, 200.0):
+                self._page.present = False
+
+    class _Page:
+        def __init__(self):
+            self.present = True
+            self.clicks = []
+            self.mouse = _Mouse(self)
+
+        def evaluate(self, script, *_args):
+            if "geetest_btn" in script:
+                return {"x": 200, "y": 200, "width": 60, "height": 40}
+            if "customSelectors" in script:
+                return {"found": True, "is_pre_captcha_prompt": False,
+                        "challenge_id": "click-1", "prompt_text": "请点击"}
+            return self.present
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    with tempfile.TemporaryDirectory() as td:
+        evaluator = eval_mod.CaptchaEvaluator(
+            eval_dir=Path(td) / "eval",
+            client=_FakeClient(),
+            gt_fetcher=lambda _cid: None,
+        )
+        capture = {
+            "challenge_id": "click-1",
+            "prompt_text": "请点击",
+            "image_width": 100,
+            "image_height": 100,
+            "rect": {"x": 100, "y": 100, "width": 100, "height": 100},
+            "clip": {"x": 100, "y": 100, "width": 100, "height": 100},
+            "dpr": 1,
+        }
+        page = _Page()
+        record = evaluator.evaluate_challenge(
+            challenge_id="click-1",
+            prompt_text="请点击",
+            image_bytes=_make_png(100, 100),
+            page=page,
+            capture=capture,
+        )
+        assert record["status"] == "evaluated"
+        assert record["click_points"] == [{"x": 50.0, "y": 50.0}]
+        assert record["auto_click"]["status"] == "solved"
+        assert page.clicks == [(150.0, 150.0), (200.0, 200.0)]
+        assert (Path(td) / "eval" / "records.jsonl").is_file()
+
+
 def test_captcha_disappears_mid_screenshot_and_collect_degrades_gracefully():
     class _VanishingPage:
         def evaluate(self, script, *_args):
