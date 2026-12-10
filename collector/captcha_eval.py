@@ -1369,6 +1369,19 @@ class CaptchaEvaluator:
                     f"（{auto_click.get('status')}: {auto_click.get('reason')}），降级回人工流程。"
                 )
 
+        if status in {"error", "uncertain"}:
+            # Let the collector-level retry loop re-analyze this challenge
+            # instead of rejecting the retry as a duplicate trigger.
+            self.seen_challenge_ids.discard(challenge_id)
+        elif (
+            status == "evaluated"
+            and auto_click is not None
+            and auto_click.get("status") != "solved"
+        ):
+            # A failed click normally refreshes the challenge. If the id stays
+            # the same, a retry still gets a fresh screenshot and inference.
+            self.seen_challenge_ids.discard(challenge_id)
+
         ground_truth = self.gt_fetcher(challenge_id)
         evaluation = evaluate_prediction(pred_dict, ground_truth)
 

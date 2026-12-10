@@ -1,0 +1,160 @@
+{
+  "timestamp_utc": "2026-12-10T01:46:51+00:00",
+  "challenge_id": "auto-e931aa767ee6",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-e931aa767ee6_20261210T014625Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "Qwen4-35B-A3B-Uncensored-MLX-AD-6bit",
+  "raw_output": "{\n  \"challenge_id\": \"auto-e931aa767ee6\",\n  \"objects\": [\n    {\"label\": \"摩托车\", \"color\": \"黑色\", \"shape\": \"摩托车侧面\", \"spatial_relation\": \"第二行第一列\", \"bbox\": {\"x\": 8, \"y\": 155, \"width\": 100, \"height\": 105}},\n    {\"label\": \"摩托车\", \"color\": \"黑白\", \"shape\": \"摩托车斜侧\", \"spatial_relation\": \"第二行第二列\", \"bbox\": {\"x\": 110, \"y\": 155, \"width\": 100, \"height\": 105}},\n    {\"label\": \"摩托车\", \"color\": \"黑白\", \"shape\": \"摩托车侧面\", \"spatial_relation\": \"第二行第三列\", \"bbox\": {\"x\": 216, \"y\": 155, \"width\": 100, \"height\": 105}},\n    {\"label\": \"摩托车\", \"color\": \"黑白\", \"shape\": \"摩托车斜侧\", \"spatial_relation\": \"第三行第二列\", \"bbox\": {\"x\": 110, \"y\": 263, \"width\": 100, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 110, \"y\": 155, \"width\": 100, \"height\": 105},\n  \"click_points\": [\n    {\"x\": 58, \"y\": 207},\n    {\"x\": 160, \"y\": 207},\n    {\"x\": 266, \"y\": 207},\n    {\"x\": 160, \"y\": 315}\n  ],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"九宫格中示例图标为摩托车。逐格比对：第一行为工具图标与两个冰箱；第二行三格均为摩托车；第三行第一列为彩色刷/拍、第三列为苍蝇拍，第二列为摩托车。共4个目标。\",\n  \"uncertainties\": [\"网格边界为估算，坐标可能存在少量像素偏差\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-e931aa767ee6",
+    "objects": [
+      {
+        "label": "摩托车",
+        "color": "黑色",
+        "shape": "摩托车侧面",
+        "spatial_relation": "第二行第一列",
+        "bbox": {
+          "x": 8,
+          "y": 155,
+          "width": 100,
+          "height": 105
+        }
+      },
+      {
+        "label": "摩托车",
+        "color": "黑白",
+        "shape": "摩托车斜侧",
+        "spatial_relation": "第二行第二列",
+        "bbox": {
+          "x": 110,
+          "y": 155,
+          "width": 100,
+          "height": 105
+        }
+      },
+      {
+        "label": "摩托车",
+        "color": "黑白",
+        "shape": "摩托车侧面",
+        "spatial_relation": "第二行第三列",
+        "bbox": {
+          "x": 216,
+          "y": 155,
+          "width": 100,
+          "height": 105
+        }
+      },
+      {
+        "label": "摩托车",
+        "color": "黑白",
+        "shape": "摩托车斜侧",
+        "spatial_relation": "第三行第二列",
+        "bbox": {
+          "x": 110,
+          "y": 263,
+          "width": 100,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 110.0,
+      "y": 155.0,
+      "width": 100.0,
+      "height": 105.0
+    },
+    "click_points": [
+      {
+        "x": 58.0,
+        "y": 207.0
+      },
+      {
+        "x": 160.0,
+        "y": 207.0
+      },
+      {
+        "x": 266.0,
+        "y": 207.0
+      },
+      {
+        "x": 160.0,
+        "y": 315.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "九宫格中示例图标为摩托车。逐格比对：第一行为工具图标与两个冰箱；第二行三格均为摩托车；第三行第一列为彩色刷/拍、第三列为苍蝇拍，第二列为摩托车。共4个目标。",
+    "uncertainties": [
+      "网格边界为估算，坐标可能存在少量像素偏差"
+    ]
+  },
+  "target_prediction": {
+    "x": 110.0,
+    "y": 155.0,
+    "width": 100.0,
+    "height": 105.0
+  },
+  "click_points": [
+    {
+      "x": 58.0,
+      "y": 207.0
+    },
+    {
+      "x": 160.0,
+      "y": 207.0
+    },
+    {
+      "x": 266.0,
+      "y": 207.0
+    },
+    {
+      "x": 160.0,
+      "y": 315.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "九宫格中示例图标为摩托车。逐格比对：第一行为工具图标与两个冰箱；第二行三格均为摩托车；第三行第一列为彩色刷/拍、第三列为苍蝇拍，第二列为摩托车。共4个目标。",
+  "uncertainties": [
+    "网格边界为估算，坐标可能存在少量像素偏差"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 609.5,
+        "y": 481.0
+      },
+      {
+        "x": 711.5,
+        "y": 481.0
+      },
+      {
+        "x": 817.5,
+        "y": 481.0
+      },
+      {
+        "x": 711.5,
+        "y": 589.0
+      }
+    ]
+  },
+  "latency_ms": 21091.33,
+  "error_type": null,
+  "error_message": null
+}

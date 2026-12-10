@@ -1,0 +1,160 @@
+{
+  "timestamp_utc": "2026-12-10T02:01:05+00:00",
+  "challenge_id": "auto-3dfcb5ec8c48",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-3dfcb5ec8c48_20261210T020029Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "Qwen4-35B-A3B-Uncensored-MLX-AD-6bit",
+  "raw_output": "{\n  \"challenge_id\": \"auto-3dfcb5ec8c48\",\n  \"objects\": [\n    {\"label\": \"木椅\", \"color\": \"棕色\", \"shape\": \"带靠背四腿椅\", \"spatial_relation\": \"九宫格第1格(左上)\", \"bbox\": {\"x\": 8, \"y\": 52, \"width\": 92, \"height\": 105}},\n    {\"label\": \"白色椅子\", \"color\": \"白色\", \"shape\": \"带靠背椅\", \"spatial_relation\": \"九宫格第3格(右上)\", \"bbox\": {\"x\": 208, \"y\": 52, \"width\": 106, \"height\": 105}},\n    {\"label\": \"白色椅子\", \"color\": \"白色\", \"shape\": \"倾斜带靠背椅\", \"spatial_relation\": \"九宫格第4格(中左)\", \"bbox\": {\"x\": 8, \"y\": 157, \"width\": 92, \"height\": 105}},\n    {\"label\": \"白色椅子\", \"color\": \"白色\", \"shape\": \"带靠背椅\", \"spatial_relation\": \"九宫格第8格(下中)\", \"bbox\": {\"x\": 108, \"y\": 262, \"width\": 92, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 8, \"y\": 52, \"width\": 306, \"height\": 315},\n  \"click_points\": [\n    {\"x\": 54, \"y\": 105},\n    {\"x\": 261, \"y\": 105},\n    {\"x\": 54, \"y\": 210},\n    {\"x\": 154, \"y\": 315}\n  ],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为椅子。九宫格中第1格木椅、第3格白椅、第4格白椅、第8格白椅为目标；牙刷、两把伞、铁轨、鹿为干扰项。共4个椅子目标，click_points 为各格中心。\",\n  \"uncertainties\": [\"各格 bbox 与中心坐标为基于截图布局的估计，可能存在数像素偏差。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-3dfcb5ec8c48",
+    "objects": [
+      {
+        "label": "木椅",
+        "color": "棕色",
+        "shape": "带靠背四腿椅",
+        "spatial_relation": "九宫格第1格(左上)",
+        "bbox": {
+          "x": 8,
+          "y": 52,
+          "width": 92,
+          "height": 105
+        }
+      },
+      {
+        "label": "白色椅子",
+        "color": "白色",
+        "shape": "带靠背椅",
+        "spatial_relation": "九宫格第3格(右上)",
+        "bbox": {
+          "x": 208,
+          "y": 52,
+          "width": 106,
+          "height": 105
+        }
+      },
+      {
+        "label": "白色椅子",
+        "color": "白色",
+        "shape": "倾斜带靠背椅",
+        "spatial_relation": "九宫格第4格(中左)",
+        "bbox": {
+          "x": 8,
+          "y": 157,
+          "width": 92,
+          "height": 105
+        }
+      },
+      {
+        "label": "白色椅子",
+        "color": "白色",
+        "shape": "带靠背椅",
+        "spatial_relation": "九宫格第8格(下中)",
+        "bbox": {
+          "x": 108,
+          "y": 262,
+          "width": 92,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 8.0,
+      "y": 52.0,
+      "width": 306.0,
+      "height": 315.0
+    },
+    "click_points": [
+      {
+        "x": 54.0,
+        "y": 105.0
+      },
+      {
+        "x": 261.0,
+        "y": 105.0
+      },
+      {
+        "x": 54.0,
+        "y": 210.0
+      },
+      {
+        "x": 154.0,
+        "y": 315.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为椅子。九宫格中第1格木椅、第3格白椅、第4格白椅、第8格白椅为目标；牙刷、两把伞、铁轨、鹿为干扰项。共4个椅子目标，click_points 为各格中心。",
+    "uncertainties": [
+      "各格 bbox 与中心坐标为基于截图布局的估计，可能存在数像素偏差。"
+    ]
+  },
+  "target_prediction": {
+    "x": 8.0,
+    "y": 52.0,
+    "width": 306.0,
+    "height": 315.0
+  },
+  "click_points": [
+    {
+      "x": 54.0,
+      "y": 105.0
+    },
+    {
+      "x": 261.0,
+      "y": 105.0
+    },
+    {
+      "x": 54.0,
+      "y": 210.0
+    },
+    {
+      "x": 154.0,
+      "y": 315.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为椅子。九宫格中第1格木椅、第3格白椅、第4格白椅、第8格白椅为目标；牙刷、两把伞、铁轨、鹿为干扰项。共4个椅子目标，click_points 为各格中心。",
+  "uncertainties": [
+    "各格 bbox 与中心坐标为基于截图布局的估计，可能存在数像素偏差。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 605.5,
+        "y": 379.0
+      },
+      {
+        "x": 812.5,
+        "y": 379.0
+      },
+      {
+        "x": 605.5,
+        "y": 484.0
+      },
+      {
+        "x": 705.5,
+        "y": 589.0
+      }
+    ]
+  },
+  "latency_ms": 31276.14,
+  "error_type": null,
+  "error_message": null
+}

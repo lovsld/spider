@@ -1,0 +1,160 @@
+{
+  "timestamp_utc": "2026-12-10T01:51:07+00:00",
+  "challenge_id": "auto-7953d6dcb694",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-7953d6dcb694_20261210T015040Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "Qwen4-35B-A3B-Uncensored-MLX-AD-6bit",
+  "raw_output": "{\n  \"challenge_id\": \"auto-7953d6dcb694\",\n  \"objects\": [\n    {\"label\": \"鱼\", \"color\": \"蓝色\", \"shape\": \"鱼形\", \"spatial_relation\": \"九宫格第1行第1列\", \"bbox\": {\"x\": 0, \"y\": 55, \"width\": 107, \"height\": 103}},\n    {\"label\": \"鱼\", \"color\": \"橙色\", \"shape\": \"金鱼形\", \"spatial_relation\": \"九宫格第2行第1列\", \"bbox\": {\"x\": 0, \"y\": 158, \"width\": 107, \"height\": 103}},\n    {\"label\": \"鱼\", \"color\": \"蓝色\", \"shape\": \"鱼形\", \"spatial_relation\": \"九宫格第3行第1列\", \"bbox\": {\"x\": 0, \"y\": 261, \"width\": 107, \"height\": 104}},\n    {\"label\": \"鱼\", \"color\": \"蓝色\", \"shape\": \"鱼形\", \"spatial_relation\": \"九宫格第3行第3列\", \"bbox\": {\"x\": 214, \"y\": 261, \"width\": 108, \"height\": 104}}\n  ],\n  \"target_prediction\": {\"x\": 0, \"y\": 55, \"width\": 322, \"height\": 310},\n  \"click_points\": [\n    {\"x\": 53, \"y\": 106},\n    {\"x\": 53, \"y\": 209},\n    {\"x\": 53, \"y\": 313},\n    {\"x\": 268, \"y\": 313}\n  ],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为鱼。九宫格中含鱼的格子为：左上(蓝鱼)、左中(橙金鱼)、左下(蓝鱼)、右下(蓝鱼)，共4个目标；其余为牙刷、键盘、船等干扰项。\",\n  \"uncertainties\": [\"九宫格行列边界为估算值，中心点可能存在数像素偏差。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-7953d6dcb694",
+    "objects": [
+      {
+        "label": "鱼",
+        "color": "蓝色",
+        "shape": "鱼形",
+        "spatial_relation": "九宫格第1行第1列",
+        "bbox": {
+          "x": 0,
+          "y": 55,
+          "width": 107,
+          "height": 103
+        }
+      },
+      {
+        "label": "鱼",
+        "color": "橙色",
+        "shape": "金鱼形",
+        "spatial_relation": "九宫格第2行第1列",
+        "bbox": {
+          "x": 0,
+          "y": 158,
+          "width": 107,
+          "height": 103
+        }
+      },
+      {
+        "label": "鱼",
+        "color": "蓝色",
+        "shape": "鱼形",
+        "spatial_relation": "九宫格第3行第1列",
+        "bbox": {
+          "x": 0,
+          "y": 261,
+          "width": 107,
+          "height": 104
+        }
+      },
+      {
+        "label": "鱼",
+        "color": "蓝色",
+        "shape": "鱼形",
+        "spatial_relation": "九宫格第3行第3列",
+        "bbox": {
+          "x": 214,
+          "y": 261,
+          "width": 108,
+          "height": 104
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 0.0,
+      "y": 55.0,
+      "width": 322.0,
+      "height": 310.0
+    },
+    "click_points": [
+      {
+        "x": 53.0,
+        "y": 106.0
+      },
+      {
+        "x": 53.0,
+        "y": 209.0
+      },
+      {
+        "x": 53.0,
+        "y": 313.0
+      },
+      {
+        "x": 268.0,
+        "y": 313.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为鱼。九宫格中含鱼的格子为：左上(蓝鱼)、左中(橙金鱼)、左下(蓝鱼)、右下(蓝鱼)，共4个目标；其余为牙刷、键盘、船等干扰项。",
+    "uncertainties": [
+      "九宫格行列边界为估算值，中心点可能存在数像素偏差。"
+    ]
+  },
+  "target_prediction": {
+    "x": 0.0,
+    "y": 55.0,
+    "width": 322.0,
+    "height": 310.0
+  },
+  "click_points": [
+    {
+      "x": 53.0,
+      "y": 106.0
+    },
+    {
+      "x": 53.0,
+      "y": 209.0
+    },
+    {
+      "x": 53.0,
+      "y": 313.0
+    },
+    {
+      "x": 268.0,
+      "y": 313.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为鱼。九宫格中含鱼的格子为：左上(蓝鱼)、左中(橙金鱼)、左下(蓝鱼)、右下(蓝鱼)，共4个目标；其余为牙刷、键盘、船等干扰项。",
+  "uncertainties": [
+    "九宫格行列边界为估算值，中心点可能存在数像素偏差。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 604.5,
+        "y": 380.0
+      },
+      {
+        "x": 604.5,
+        "y": 483.0
+      },
+      {
+        "x": 604.5,
+        "y": 587.0
+      },
+      {
+        "x": 819.5,
+        "y": 587.0
+      }
+    ]
+  },
+  "latency_ms": 22594.75,
+  "error_type": null,
+  "error_message": null
+}

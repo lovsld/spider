@@ -1,0 +1,103 @@
+{
+  "timestamp_utc": "2026-12-10T01:41:48+00:00",
+  "challenge_id": "auto-cbcb32e08e22",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-cbcb32e08e22_20261210T014111Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "Qwen4-35B-A3B-Uncensored-MLX-AD-6bit",
+  "raw_output": "{\n  \"challenge_id\": \"auto-cbcb32e08e22\",\n  \"objects\": [\n    {\"label\": \"木桌/工作台\", \"color\": \"浅木色\", \"shape\": \"矩形桌面带四腿\", \"spatial_relation\": \"九宫格第三行第一列\", \"bbox\": {\"x\": 5, \"y\": 255, \"width\": 104, \"height\": 105}},\n    {\"label\": \"圆桌\", \"color\": \"深木色\", \"shape\": \"圆形桌面带交叉腿\", \"spatial_relation\": \"九宫格第三行第三列\", \"bbox\": {\"x\": 213, \"y\": 255, \"width\": 104, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 5, \"y\": 255, \"width\": 104, \"height\": 105},\n  \"click_points\": [{\"x\": 57, \"y\": 307}, {\"x\": 265, \"y\": 307}],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为桌子轮廓。九宫格中第一行为喷泉、第二行为过山车、第三行中为过山车，均为干扰项；第三行左为浅色木桌、第三行右为圆桌，二者与示例匹配，故点选这两格。\",\n  \"uncertainties\": [\"顶部示例图标较小略模糊，但可辨认为桌子；第三行左图介于木桌与长凳之间，按桌子处理。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-cbcb32e08e22",
+    "objects": [
+      {
+        "label": "木桌/工作台",
+        "color": "浅木色",
+        "shape": "矩形桌面带四腿",
+        "spatial_relation": "九宫格第三行第一列",
+        "bbox": {
+          "x": 5,
+          "y": 255,
+          "width": 104,
+          "height": 105
+        }
+      },
+      {
+        "label": "圆桌",
+        "color": "深木色",
+        "shape": "圆形桌面带交叉腿",
+        "spatial_relation": "九宫格第三行第三列",
+        "bbox": {
+          "x": 213,
+          "y": 255,
+          "width": 104,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 5.0,
+      "y": 255.0,
+      "width": 104.0,
+      "height": 105.0
+    },
+    "click_points": [
+      {
+        "x": 57.0,
+        "y": 307.0
+      },
+      {
+        "x": 265.0,
+        "y": 307.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为桌子轮廓。九宫格中第一行为喷泉、第二行为过山车、第三行中为过山车，均为干扰项；第三行左为浅色木桌、第三行右为圆桌，二者与示例匹配，故点选这两格。",
+    "uncertainties": [
+      "顶部示例图标较小略模糊，但可辨认为桌子；第三行左图介于木桌与长凳之间，按桌子处理。"
+    ]
+  },
+  "target_prediction": {
+    "x": 5.0,
+    "y": 255.0,
+    "width": 104.0,
+    "height": 105.0
+  },
+  "click_points": [
+    {
+      "x": 57.0,
+      "y": 307.0
+    },
+    {
+      "x": 265.0,
+      "y": 307.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为桌子轮廓。九宫格中第一行为喷泉、第二行为过山车、第三行中为过山车，均为干扰项；第三行左为浅色木桌、第三行右为圆桌，二者与示例匹配，故点选这两格。",
+  "uncertainties": [
+    "顶部示例图标较小略模糊，但可辨认为桌子；第三行左图介于木桌与长凳之间，按桌子处理。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "aborted",
+    "reason": "challenge_changed"
+  },
+  "latency_ms": 37554.21,
+  "error_type": null,
+  "error_message": null
+}

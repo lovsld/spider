@@ -20,8 +20,10 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -439,6 +441,63 @@ def notify_captcha() -> None:
         print(f"[bark] 发送失败: {exc}")
 
 
+def notify_bark(title: str, body: str) -> None:
+    """Send a titled Bark notification (path form /:title/:body)."""
+    endpoint = bark_endpoint()
+    if not endpoint:
+        print(f"[bark] 未配置 Bark 地址，跳过通知：{title}")
+        return
+    parts = urllib.parse.urlsplit(endpoint)
+    path = (
+        f"{parts.path.rstrip('/')}/"
+        f"{urllib.parse.quote(title, safe='')}/"
+        f"{urllib.parse.quote(body, safe='')}"
+    )
+    url = urllib.parse.urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            print(f"[bark] 已发送通知「{title}」，状态 {response.status}。")
+    except urllib.error.URLError as exc:
+        print(f"[bark] 发送失败: {exc}")
+
+
+def precheck_ai_service() -> dict[str, Any]:
+    """Check the CAPTCHA AI endpoint before a real collection run starts."""
+    try:
+        from ai_captcha_client import AICaptchaClient, load_dotenv
+    except ImportError:
+        try:
+            from collector.ai_captcha_client import AICaptchaClient, load_dotenv  # type: ignore
+        except Exception as exc:  # pragma: no cover - import guard
+            return {"ok": False, "error_type": "import_error", "reason": f"无法加载 AI 客户端: {exc}"}
+    load_dotenv()
+    if os.environ.get("AI_PRECHECK", "1").strip().lower() in {"0", "false", "no", "off"}:
+        return {"ok": True, "skipped": True, "reason": "AI_PRECHECK 已关闭"}
+    try:
+        return AICaptchaClient().precheck()
+    except Exception as exc:
+        error_type = getattr(exc, "error_type", type(exc).__name__)
+        return {"ok": False, "error_type": error_type, "reason": str(exc)}
+
+
+def precheck_ai_or_alert() -> bool:
+    """Return True when collection may start; Bark once when AI is not ready."""
+    result = precheck_ai_service()
+    if result.get("ok"):
+        if result.get("skipped"):
+            print(f"[ai-precheck] 跳过 AI 服务预检：{result.get('reason')}")
+        else:
+            print(
+                f"[ai-precheck] AI 服务已就绪：model={result.get('model')} "
+                f"耗时={result.get('latency_ms')}ms"
+            )
+        return True
+    reason = str(result.get("reason") or "未知错误")
+    print(f"[ai-precheck] AI 服务未就绪（{result.get('error_type', 'error')}）：{reason}")
+    notify_bark("采集未启动：验证码 AI 服务未就绪", reason[:180])
+    return False
+
+
 class CaptchaBlocked(Exception):
     """A captcha stayed unresolved past the grace period. The combo is
     parked into the human queue (state flag needs_human) instead of
@@ -452,6 +511,14 @@ class CaptchaBlocked(Exception):
 CAPTCHA_GRACE_SECONDS: float | None = None
 REVERIFY_WAIT_SECONDS = 6.0
 REVERIFY_RETRY_WAIT_SECONDS = 5.0
+REVERIFY_POPUP_DELAY_SECONDS = 2.0
+GEETEST_MAX_RETRIES = 3
+AI_CAPTCHA_MAX_RETRIES = 3
+AI_CAPTCHA_MAX_ATTEMPTS = 1 + AI_CAPTCHA_MAX_RETRIES
+AI_CAPTCHA_RETRY_INTERVAL_SECONDS = 2.0
+QUALIFICATION_DIALOG_TIMEOUT_MS = 30_000
+QUALIFICATION_PAGE_TURN_TIMEOUT_SECONDS = 30.0
+QUALIFICATION_MAX_PAGES = 120
 
 
 def _click_reverify_button_once(page: Page) -> bool:
@@ -494,6 +561,12 @@ def _click_reverify_button_once(page: Page) -> bool:
 
 def _wait_for_captcha_after_reverify(page: Page, timeout_seconds: float = 6.0) -> str:
     """Wait after clicking '重新验证'. Returns 'captcha' | 'still_prompt' | 'none'."""
+    # Give the dialog two seconds to open before polling, so the click and the
+    # first check do not happen back-to-back on slow machines.
+    try:
+        page.wait_for_timeout(int(REVERIFY_POPUP_DELAY_SECONDS * 1000))
+    except Exception:
+        time.sleep(REVERIFY_POPUP_DELAY_SECONDS)
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         try:
@@ -578,21 +651,74 @@ def click_reverify_button_if_present(page: Page, *, allow_reload: bool = False) 
 def require_human_captcha_resolution(page: Page) -> None:
     reverify_clicked_at = 0.0
     geetest_retry_at = 0.0
+    geetest_retry_count = 0
+    geetest_retries_exhausted = False
+    ai_attempts = 0
+    ai_retry_at = 0.0
+    ai_exhausted = evaluate_captcha_on_page is None
+    human_notified = False
+
+    def ai_attempt() -> bool:
+        """Run one AI attempt. Returns True when the CAPTCHA is gone."""
+        nonlocal ai_attempts, ai_retry_at, ai_exhausted, human_notified
+        if ai_exhausted:
+            return not captcha_present(page)
+
+        result = evaluate_captcha_on_page(page)  # type: ignore[misc]
+        status = result.get("status") if isinstance(result, dict) else None
+        if status == "pre_captcha":
+            # Still loading / expiry prompt: wait for the real challenge,
+            # this is not counted as a failed attempt. Poll again next turn.
+            ai_retry_at = float("-inf")
+            return False
+        if status == "disabled":
+            ai_exhausted = True
+            return not captcha_present(page)
+
+        auto_click = result.get("auto_click") if isinstance(result, dict) else None
+        if not captcha_present(page) or (
+            isinstance(auto_click, dict) and auto_click.get("status") == "solved"
+        ):
+            return True
+        if isinstance(auto_click, dict) and auto_click.get("status") == "disabled":
+            # Auto-clicking is intentionally switched off; retrying cannot help.
+            ai_exhausted = True
+            return False
+
+        ai_attempts += 1
+        ai_retry_at = time.monotonic()
+        if ai_attempts >= AI_CAPTCHA_MAX_ATTEMPTS:
+            ai_exhausted = True
+            if not human_notified:
+                human_notified = True
+                print("AI 未能自动完成验证，请在可见浏览器中人工完成验证，完成后会自动继续。")
+                notify_captcha()
+            print(
+                f"[verification] AI 解验证码首次失败后已重试 "
+                f"{AI_CAPTCHA_MAX_RETRIES} 次仍未通过，停止自动尝试，降级为人工处理。"
+            )
+        else:
+            print(
+                f"[verification] AI 解验证码未通过，"
+                f"{AI_CAPTCHA_RETRY_INTERVAL_SECONDS:.0f} 秒后进行"
+                f"第 {ai_attempts}/{AI_CAPTCHA_MAX_RETRIES} 次重试。"
+            )
+        return False
+
     if click_reverify_button_if_present(page, allow_reload=True):
         reverify_clicked_at = time.monotonic()
     if not captcha_present(page):
         return
     print("\n[verification] 验证已过期或安全验证已出现。")
-    ai_eval_done = True
-    if evaluate_captcha_on_page is not None:
-        initial_eval = evaluate_captcha_on_page(page)
-        ai_eval_done = not (isinstance(initial_eval, dict) and initial_eval.get("status") == "pre_captcha")
-        if not captcha_present(page):
-            print("[verification] 验证已自动完成，继续。")
-            pause(page)
-            return
-    print("AI 未能自动完成验证，请在可见浏览器中人工完成验证，完成后会自动继续。")
-    notify_captcha()
+    if ai_attempt():
+        print("[verification] 验证已自动完成，继续。")
+        pause(page)
+        return
+    if ai_attempts == 0 and not ai_exhausted:
+        print("[verification] 验证码尚未加载完成，等待真实题目出现后自动识别...")
+    elif ai_exhausted and not human_notified:
+        print("AI 未能自动完成验证，请在可见浏览器中人工完成验证，完成后会自动继续。")
+        notify_captcha()
     deadline = (
         None
         if CAPTCHA_GRACE_SECONDS is None
@@ -603,12 +729,23 @@ def require_human_captcha_resolution(page: Page) -> None:
         if now - reverify_clicked_at >= 5.0:
             if click_reverify_button_if_present(page, allow_reload=False):
                 reverify_clicked_at = time.monotonic()
-        if now - geetest_retry_at >= 5.0:
+        if not geetest_retries_exhausted and now - geetest_retry_at >= 5.0:
             if _retry_geetest_error_if_present(page):
+                geetest_retry_count += 1
                 geetest_retry_at = time.monotonic()
-        if not ai_eval_done and evaluate_captcha_on_page is not None:
-            poll_eval = evaluate_captcha_on_page(page)
-            ai_eval_done = not (isinstance(poll_eval, dict) and poll_eval.get("status") == "pre_captcha")
+                if geetest_retry_count >= GEETEST_MAX_RETRIES:
+                    geetest_retries_exhausted = True
+                    print(
+                        f"[verification] 极验已连续重试 {GEETEST_MAX_RETRIES} 次仍未恢复，"
+                        "停止自动重试，等待人工处理。"
+                    )
+                    notify_captcha()
+        if (
+            not ai_exhausted
+            and now - ai_retry_at >= AI_CAPTCHA_RETRY_INTERVAL_SECONDS
+            and ai_attempt()
+        ):
+            break
         if deadline is not None and time.monotonic() >= deadline:
             raise CaptchaBlocked(
                 f"验证码在 {CAPTCHA_GRACE_SECONDS:.0f} 秒宽限期内未被人工处理"
@@ -855,42 +992,178 @@ def _select_region_level(page: Page, placeholder: str, name: str) -> bool:
     return True
 
 
+def _qualification_radio_texts(radios: Any) -> list[str]:
+    try:
+        return [str(text).strip() for text in radios.all_inner_texts()]
+    except Exception:
+        return []
+
+
+def _wait_for_qualification_options(
+    page: Page,
+    radios: Any,
+    timeout_seconds: float,
+) -> list[str]:
+    """Wait until the dialog has rendered real radio options.
+
+    Slow machines can take well over 10 seconds before the first page of
+    qualification names appears; reading too early used to mean "not found".
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        texts = _qualification_radio_texts(radios)
+        if texts:
+            return texts
+        try:
+            page.wait_for_timeout(250)
+        except Exception:
+            time.sleep(0.25)
+    return []
+
+
+def _wait_for_qualification_page_turn(
+    page: Page,
+    radios: Any,
+    previous_texts: tuple[str, ...],
+    timeout_seconds: float,
+) -> list[str] | None:
+    """Wait until the option list really changed after clicking next page.
+
+    Comparing the whole list (not just the first item) and giving slow renders
+    time to finish prevents the walk from clicking "next" twice for one page
+    and skipping the page that contained the requested qualification.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            page.wait_for_timeout(250)
+        except Exception:
+            time.sleep(0.25)
+        texts = _qualification_radio_texts(radios)
+        if texts and tuple(texts) != previous_texts:
+            return texts
+    return None
+
+
+def _qualification_radio_selected(radio: Any) -> bool:
+    try:
+        inputs = radio.locator("input")
+        if inputs.count() > 0:
+            return bool(inputs.first.is_checked())
+    except Exception:
+        pass
+    try:
+        classes = str(radio.get_attribute("class") or "")
+        return "is-checked" in classes
+    except Exception:
+        return False
+
+
+def _click_qualification_radio(page: Page, radio: Any, name: str) -> None:
+    """Click a radio and verify it actually became selected (slow PCs)."""
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            if hasattr(radio, "scroll_into_view_if_needed"):
+                radio.scroll_into_view_if_needed(timeout=5_000)
+            radio.click(timeout=10_000)
+        except Exception as exc:
+            last_error = exc
+            try:
+                page.wait_for_timeout(500)
+            except Exception:
+                time.sleep(0.5)
+            continue
+
+        for _ in range(25):
+            if _qualification_radio_selected(radio):
+                pause(page)
+                return
+            try:
+                page.wait_for_timeout(200)
+            except Exception:
+                time.sleep(0.2)
+        last_error = RuntimeError("点击后单选框仍未选中")
+    raise RuntimeError(f"点击资质「{name}」失败: {last_error}")
+
+
+def _close_qualification_dialog(page: Page, dialog: Any) -> None:
+    """Leave the selection modal cleanly so a failure does not block the page."""
+    try:
+        page.keyboard.press("Escape")
+    except Exception:
+        pass
+    try:
+        if dialog.is_visible():
+            close = dialog.locator(".el-dialog__headerbtn, .el-dialog__close").first
+            if close.count() > 0:
+                close.click(timeout=2_000)
+    except Exception:
+        pass
+
+
 def _select_dialog_qualification(page: Page, dialog: Any, name: str) -> None:
     """Pick one qualification radio inside the selection dialog.
 
-    The dialog paginates its options. Each page turn is confirmed by
-    watching the first option's text change before the next check, so a
-    slow render cannot make the walk skip a page (the original loop
-    clicked through to the last page without ever matching). Matching is
-    by exact option text; on failure the options actually read are
-    reported so a platform wording change is diagnosable from the log.
+    The dialog paginates its options. Both the initial render and every page
+    turn are waited for by polling the actual option list, so a slow machine
+    cannot make the walk read stale pages and skip the requested name. Matching
+    is by exact option text; on failure the options actually read are reported
+    so a platform wording change is diagnosable from the log.
     """
     radios = dialog.locator(".el-radio")
     try:
-        radios.first.wait_for(state="visible", timeout=10_000)
+        radios.first.wait_for(state="visible", timeout=QUALIFICATION_DIALOG_TIMEOUT_MS)
     except Exception:
         raise RuntimeError("资质弹窗的选项列表没有加载出来，已停止该组合。")
+
+    texts = _wait_for_qualification_options(
+        page, radios, QUALIFICATION_PAGE_TURN_TIMEOUT_SECONDS
+    )
+    if not texts:
+        raise RuntimeError("资质弹窗的选项列表为空（等待超时），已停止该组合。")
+
     seen: list[str] = []
-    for _ in range(30):
-        texts = [str(t).strip() for t in radios.all_inner_texts()]
+    for _ in range(QUALIFICATION_MAX_PAGES):
         for text in texts:
             if text and text not in seen:
                 seen.append(text)
         for idx, text in enumerate(texts):
             if text == name:
-                radios.nth(idx).click()
-                pause(page)
+                _click_qualification_radio(page, radios.nth(idx), name)
                 return
         nxt = dialog.locator(".btn-next")
-        if nxt.count() == 0 or nxt.is_disabled():
-            break
-        before = texts[0] if texts else ""
-        nxt.click()
-        for _ in range(30):
-            page.wait_for_timeout(200)
-            now = radios.all_inner_texts()
-            if now and str(now[0]).strip() != before:
+        try:
+            if nxt.count() == 0 or nxt.is_disabled():
                 break
+        except Exception:
+            break
+        before = tuple(texts)
+        try:
+            nxt.scroll_into_view_if_needed(timeout=5_000)
+        except Exception:
+            pass
+        try:
+            nxt.click(timeout=10_000)
+        except Exception as exc:
+            raise RuntimeError(f"资质弹窗翻页点击失败: {exc}，已停止该组合。") from exc
+
+        next_texts = _wait_for_qualification_page_turn(
+            page, radios, before, QUALIFICATION_PAGE_TURN_TIMEOUT_SECONDS
+        )
+        if next_texts is None:
+            try:
+                finished = nxt.count() == 0 or nxt.is_disabled()
+            except Exception:
+                finished = False
+            if finished:
+                break
+            raise RuntimeError(
+                f"资质弹窗翻页超时（{QUALIFICATION_PAGE_TURN_TIMEOUT_SECONDS:.0f} 秒内选项未变化），"
+                f"已停止该组合。已读到的选项（共 {len(seen)} 个）: {seen[:25]}"
+            )
+        texts = next_texts
+
     raise RuntimeError(
         f"资质弹窗中翻完所有页也没有找到「{name}」，已停止该组合。"
         f"弹窗里实际读到的选项（共 {len(seen)} 个）: {seen[:25]}"
@@ -922,11 +1195,28 @@ def apply_public_filters(page: Page) -> None:
     page.locator(".quality-button .popAlert").click()
     dialog = page.locator(".quality-button-dialog")
     dialog.wait_for(state="visible", timeout=10_000)
-    _select_dialog_qualification(page, dialog, combo.qualification)
+    try:
+        _select_dialog_qualification(page, dialog, combo.qualification)
+    except Exception:
+        _close_qualification_dialog(page, dialog)
+        raise
     confirm = dialog.get_by_role("button", name="确 定")
     if confirm.count() == 0:
         confirm = dialog.locator("button", has_text="确定")
     confirm.first.click()
+    try:
+        dialog.wait_for(state="hidden", timeout=10_000)
+    except Exception:
+        # Slow render: click confirm once more, then require the dialog to close.
+        try:
+            confirm.first.click(timeout=5_000)
+        except Exception:
+            pass
+        try:
+            dialog.wait_for(state="hidden", timeout=10_000)
+        except Exception as exc:
+            _close_qualification_dialog(page, dialog)
+            raise RuntimeError(f"资质弹窗点击“确定”后未关闭: {exc}") from exc
     pause(page)
     if not _select_region_level(page, "请选择省级", combo.province):
         raise RuntimeError("省级属地选择器未找到，已停止。")
@@ -1010,14 +1300,54 @@ def next_list_page(page: Page, limiter: RateLimiter) -> bool:
     return True
 
 
+def start_browser_watchdog() -> None:
+    """Exit the process if the Playwright driver disappears.
+
+    Playwright's sync API spins at 100% CPU inside ``_sync`` when the driver
+    connection dies (e.g. the visible browser is closed or crashes) while a
+    call is pending: the task never completes and its greenlet switch loops
+    forever. A daemon thread detects the missing driver child and terminates
+    the process; per-company files/state are already written atomically.
+    """
+    parent_pid = os.getpid()
+    started_at = time.monotonic()
+
+    def _watch() -> None:
+        while True:
+            time.sleep(2.0)
+            if time.monotonic() - started_at < 5.0:
+                continue
+            try:
+                result = subprocess.run(
+                    ["pgrep", "-P", str(parent_pid)],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                children = [line for line in result.stdout.splitlines() if line.strip()]
+            except Exception:
+                continue
+            if not children:
+                print(
+                    "\n[browser] 浏览器驱动已退出（窗口被关闭或崩溃），"
+                    "进程卡住前自动停止；已完成的企业均已落盘，重跑会续上。",
+                    flush=True,
+                )
+                os._exit(1)
+
+    threading.Thread(target=_watch, name="browser-watchdog", daemon=True).start()
+
+
 def open_browser(playwright: Any, profile: Path):
     profile.mkdir(parents=True, exist_ok=True)
-    return playwright.chromium.launch_persistent_context(
+    context = playwright.chromium.launch_persistent_context(
         user_data_dir=str(profile),
         headless=False,
         viewport={"width": 1440, "height": 960},
         locale="zh-CN",
     )
+    start_browser_watchdog()
+    return context
 
 
 def wait_for_filtered_results(page: Page, ready_flag: Path) -> None:
@@ -1215,8 +1545,11 @@ def collect(args: argparse.Namespace, limiter: RateLimiter) -> int:
             except Exception as exc:
                 if "has been closed" in str(exc) or "Target closed" in str(exc):
                     print("\n浏览器已关闭。已完成的企业都已写入文件，重新运行会从断点继续。")
-                else:
-                    raise
+                    sys.stdout.flush()
+                    # Playwright's sync context.close() can spin forever once the
+                    # driver is gone; exit without cleanup instead of hanging.
+                    os._exit(1)
+                raise
             finally:
                 try:
                     context.close()
@@ -1766,6 +2099,8 @@ def main() -> int:
     if args.attend:
         return run_attend(args, RateLimiter())
     if args.traverse:
+        if not precheck_ai_or_alert():
+            return 2
         return run_traversal(args, RateLimiter())
     global CAPTCHA_GRACE_SECONDS
     CAPTCHA_GRACE_SECONDS = getattr(args, "captcha_grace", None)
@@ -1776,6 +2111,8 @@ def main() -> int:
         combo = QueryCombo(qualification=args.qualification or QUALIFICATION_NAME,
                              city=args.city or "", county=args.county or "")
         args.output, args.state = combo_paths(combo)
+    if not precheck_ai_or_alert():
+        return 2
     return collect(args, RateLimiter())
 
 

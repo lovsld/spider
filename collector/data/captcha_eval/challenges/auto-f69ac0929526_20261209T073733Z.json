@@ -1,0 +1,162 @@
+{
+  "timestamp_utc": "2026-12-09T07:37:33+00:00",
+  "challenge_id": "auto-f69ac0929526",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-f69ac0929526_20261209T073333Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-f69ac0929526\",\n  \"objects\": [\n    {\"label\": \"锅铲（木柄刮铲）\", \"color\": \"木色柄+金属铲\", \"shape\": \"铲状\", \"spatial_relation\": \"九宫格第一行中列\", \"bbox\": {\"x\": 107, \"y\": 50, \"width\": 107, \"height\": 100}},\n    {\"label\": \"锅铲（木柄刮铲）\", \"color\": \"木色柄+金属铲\", \"shape\": \"铲状\", \"spatial_relation\": \"九宫格第二行中列\", \"bbox\": {\"x\": 107, \"y\": 150, \"width\": 107, \"height\": 100}},\n    {\"label\": \"锅铲（黑柄刮铲）\", \"color\": \"黑色柄+金属铲\", \"shape\": \"铲状\", \"spatial_relation\": \"九宫格第二行右列\", \"bbox\": {\"x\": 214, \"y\": 150, \"width\": 108, \"height\": 100}},\n    {\"label\": \"锅铲（黑柄刮铲）\", \"color\": \"黑色柄+金属铲\", \"shape\": \"铲状\", \"spatial_relation\": \"九宫格第三行中列\", \"bbox\": {\"x\": 107, \"y\": 250, \"width\": 107, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 107, \"y\": 50, \"width\": 107, \"height\": 305},\n  \"click_points\": [{\"x\": 160, \"y\": 100}, {\"x\": 160, \"y\": 200}, {\"x\": 268, \"y\": 200}, {\"x\": 160, \"y\": 302}],\n  \"confidence\": 0.86,\n  \"reasoning_summary\": \"示例图标为带柄锅铲/刮铲。九宫格中第一行中列、第二行中列、第二行右列、第三行中列均为锅铲图像，与示例匹配；其余格子为袋鼠、过山车、乌龟等干扰项。\",\n  \"uncertainties\": [\"九宫格各格子的精确像素边界为估算值，可能存在少量偏差\", \"示例图标较小，与部分锅铲图像的角度/样式存在差异，但整体形状一致\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-f69ac0929526",
+    "objects": [
+      {
+        "label": "锅铲（木柄刮铲）",
+        "color": "木色柄+金属铲",
+        "shape": "铲状",
+        "spatial_relation": "九宫格第一行中列",
+        "bbox": {
+          "x": 107,
+          "y": 50,
+          "width": 107,
+          "height": 100
+        }
+      },
+      {
+        "label": "锅铲（木柄刮铲）",
+        "color": "木色柄+金属铲",
+        "shape": "铲状",
+        "spatial_relation": "九宫格第二行中列",
+        "bbox": {
+          "x": 107,
+          "y": 150,
+          "width": 107,
+          "height": 100
+        }
+      },
+      {
+        "label": "锅铲（黑柄刮铲）",
+        "color": "黑色柄+金属铲",
+        "shape": "铲状",
+        "spatial_relation": "九宫格第二行右列",
+        "bbox": {
+          "x": 214,
+          "y": 150,
+          "width": 108,
+          "height": 100
+        }
+      },
+      {
+        "label": "锅铲（黑柄刮铲）",
+        "color": "黑色柄+金属铲",
+        "shape": "铲状",
+        "spatial_relation": "九宫格第三行中列",
+        "bbox": {
+          "x": 107,
+          "y": 250,
+          "width": 107,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 107.0,
+      "y": 50.0,
+      "width": 107.0,
+      "height": 305.0
+    },
+    "click_points": [
+      {
+        "x": 160.0,
+        "y": 100.0
+      },
+      {
+        "x": 160.0,
+        "y": 200.0
+      },
+      {
+        "x": 268.0,
+        "y": 200.0
+      },
+      {
+        "x": 160.0,
+        "y": 302.0
+      }
+    ],
+    "confidence": 0.86,
+    "reasoning_summary": "示例图标为带柄锅铲/刮铲。九宫格中第一行中列、第二行中列、第二行右列、第三行中列均为锅铲图像，与示例匹配；其余格子为袋鼠、过山车、乌龟等干扰项。",
+    "uncertainties": [
+      "九宫格各格子的精确像素边界为估算值，可能存在少量偏差",
+      "示例图标较小，与部分锅铲图像的角度/样式存在差异，但整体形状一致"
+    ]
+  },
+  "target_prediction": {
+    "x": 107.0,
+    "y": 50.0,
+    "width": 107.0,
+    "height": 305.0
+  },
+  "click_points": [
+    {
+      "x": 160.0,
+      "y": 100.0
+    },
+    {
+      "x": 160.0,
+      "y": 200.0
+    },
+    {
+      "x": 268.0,
+      "y": 200.0
+    },
+    {
+      "x": 160.0,
+      "y": 302.0
+    }
+  ],
+  "confidence": 0.86,
+  "reasoning_summary": "示例图标为带柄锅铲/刮铲。九宫格中第一行中列、第二行中列、第二行右列、第三行中列均为锅铲图像，与示例匹配；其余格子为袋鼠、过山车、乌龟等干扰项。",
+  "uncertainties": [
+    "九宫格各格子的精确像素边界为估算值，可能存在少量偏差",
+    "示例图标较小，与部分锅铲图像的角度/样式存在差异，但整体形状一致"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 711.5,
+        "y": 374.0
+      },
+      {
+        "x": 711.5,
+        "y": 474.0
+      },
+      {
+        "x": 819.5,
+        "y": 474.0
+      },
+      {
+        "x": 711.5,
+        "y": 576.0
+      }
+    ]
+  },
+  "latency_ms": 236168.61,
+  "error_type": null,
+  "error_message": null
+}

@@ -40,6 +40,7 @@ shared/     网站与入库共用的 load_config / SshTunnel
 
 - `db.conf`（仓库根目录）：Postgres 连接，模板 `db.conf.example`；含 `ssh_host` 时经 SSH 隧道连 Altare。
 - `bark.url`（仓库根目录）或环境变量 `BARK_URL`：验证码 Bark 提醒地址。
+- `.env`（仓库根目录，模板 `.env.example`）：验证码 AI 服务地址/模型/密钥与预检、重试参数；`AI_PRECHECK=1` 时正式开跑前会先做连通性与极小推理自检。
 - `playwright_profile/`（仓库根目录）：采集浏览器的用户数据。
 
 ## 数据说明（重要）

@@ -1,0 +1,136 @@
+{
+  "timestamp_utc": "2026-12-09T10:18:16+00:00",
+  "challenge_id": "auto-305a00e5d293",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-305a00e5d293_20261209T101450Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-305a00e5d293\",\n  \"objects\": [\n    {\"label\": \"冰箱\", \"color\": \"米色/银色\", \"shape\": \"双门立式冰箱\", \"spatial_relation\": \"九宫格第一行第一列\", \"bbox\": {\"x\": 2, \"y\": 55, \"width\": 103, \"height\": 105}},\n    {\"label\": \"冰箱\", \"color\": \"银灰（扭曲）\", \"shape\": \"双门立式冰箱\", \"spatial_relation\": \"九宫格第一行第三列\", \"bbox\": {\"x\": 216, \"y\": 55, \"width\": 104, \"height\": 105}},\n    {\"label\": \"冰箱\", \"color\": \"不锈钢色\", \"shape\": \"双门立式冰箱\", \"spatial_relation\": \"九宫格第三行第二列\", \"bbox\": {\"x\": 108, \"y\": 271, \"width\": 105, \"height\": 99}}\n  ],\n  \"target_prediction\": {\"x\": 2, \"y\": 55, \"width\": 318, \"height\": 315},\n  \"click_points\": [{\"x\": 53, \"y\": 107}, {\"x\": 268, \"y\": 107}, {\"x\": 160, \"y\": 320}],\n  \"confidence\": 0.86,\n  \"reasoning_summary\": \"示例图标为双门冰箱。九宫格中第一行左、第一行右、第三行中均为冰箱实物图，其余为狗、船、游艇、梳子等干扰项，故选中三个冰箱格子。\",\n  \"uncertainties\": [\"第一行第三列图像经过扭曲处理，但轮廓仍符合冰箱特征，故判定为目标；若示例判定标准严格可能影响结果。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-305a00e5d293",
+    "objects": [
+      {
+        "label": "冰箱",
+        "color": "米色/银色",
+        "shape": "双门立式冰箱",
+        "spatial_relation": "九宫格第一行第一列",
+        "bbox": {
+          "x": 2,
+          "y": 55,
+          "width": 103,
+          "height": 105
+        }
+      },
+      {
+        "label": "冰箱",
+        "color": "银灰（扭曲）",
+        "shape": "双门立式冰箱",
+        "spatial_relation": "九宫格第一行第三列",
+        "bbox": {
+          "x": 216,
+          "y": 55,
+          "width": 104,
+          "height": 105
+        }
+      },
+      {
+        "label": "冰箱",
+        "color": "不锈钢色",
+        "shape": "双门立式冰箱",
+        "spatial_relation": "九宫格第三行第二列",
+        "bbox": {
+          "x": 108,
+          "y": 271,
+          "width": 105,
+          "height": 99
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 2.0,
+      "y": 55.0,
+      "width": 318.0,
+      "height": 315.0
+    },
+    "click_points": [
+      {
+        "x": 53.0,
+        "y": 107.0
+      },
+      {
+        "x": 268.0,
+        "y": 107.0
+      },
+      {
+        "x": 160.0,
+        "y": 320.0
+      }
+    ],
+    "confidence": 0.86,
+    "reasoning_summary": "示例图标为双门冰箱。九宫格中第一行左、第一行右、第三行中均为冰箱实物图，其余为狗、船、游艇、梳子等干扰项，故选中三个冰箱格子。",
+    "uncertainties": [
+      "第一行第三列图像经过扭曲处理，但轮廓仍符合冰箱特征，故判定为目标；若示例判定标准严格可能影响结果。"
+    ]
+  },
+  "target_prediction": {
+    "x": 2.0,
+    "y": 55.0,
+    "width": 318.0,
+    "height": 315.0
+  },
+  "click_points": [
+    {
+      "x": 53.0,
+      "y": 107.0
+    },
+    {
+      "x": 268.0,
+      "y": 107.0
+    },
+    {
+      "x": 160.0,
+      "y": 320.0
+    }
+  ],
+  "confidence": 0.86,
+  "reasoning_summary": "示例图标为双门冰箱。九宫格中第一行左、第一行右、第三行中均为冰箱实物图，其余为狗、船、游艇、梳子等干扰项，故选中三个冰箱格子。",
+  "uncertainties": [
+    "第一行第三列图像经过扭曲处理，但轮廓仍符合冰箱特征，故判定为目标；若示例判定标准严格可能影响结果。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 604.5,
+        "y": 381.0
+      },
+      {
+        "x": 819.5,
+        "y": 381.0
+      },
+      {
+        "x": 711.5,
+        "y": 594.0
+      }
+    ]
+  },
+  "latency_ms": 201897.79,
+  "error_type": null,
+  "error_message": null
+}

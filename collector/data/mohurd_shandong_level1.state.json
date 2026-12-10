@@ -1,9 +1,9 @@
 {
-  "updated_at_utc": "2026-12-09T06:21:53+00:00",
-  "records": 0,
-  "complete": 0,
+  "updated_at_utc": "2026-12-10T02:14:35+00:00",
+  "records": 50,
+  "complete": 50,
   "dedup_skipped": 0,
-  "last_company": null,
+  "last_company": "青岛市泽惠建设集团有限公司",
   "source_query": {
     "qualification": "建筑工程施工总承包一级",
     "province": "山东",
@@ -12,7 +12,7 @@
     "code": "D101A",
     "category": "建筑业企业资质"
   },
-  "pages_seen": 1,
+  "pages_seen": 4,
   "overflow": false,
   "status": "complete"
 }

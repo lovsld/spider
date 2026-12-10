@@ -21,6 +21,7 @@ from typing import Any
 DEFAULT_AI_API_BASE = "http://100.95.148.100:12345/v1"
 DEFAULT_AI_TIMEOUT = 300.0
 DEFAULT_CONNECT_TIMEOUT = 15.0
+DEFAULT_PRECHECK_TIMEOUT = 30.0
 AUTO_MODEL_SENTINELS = {"", "auto", "通过/v1/models获取"}
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -120,6 +121,7 @@ class AIConfig:
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     api_key: str = ""
     enabled: bool = True
+    precheck_timeout: float = DEFAULT_PRECHECK_TIMEOUT
 
     @classmethod
     def from_env(cls, env_path: Path | None = None) -> "AIConfig":
@@ -130,6 +132,10 @@ class AIConfig:
         connect_timeout = _parse_float_env(
             os.environ.get("AI_CONNECT_TIMEOUT"),
             min(timeout, DEFAULT_CONNECT_TIMEOUT),
+        )
+        precheck_timeout = _parse_float_env(
+            os.environ.get("AI_PRECHECK_TIMEOUT"),
+            min(timeout, DEFAULT_PRECHECK_TIMEOUT),
         )
         api_key = (
             os.environ.get("AI_API_KEY")
@@ -145,6 +151,7 @@ class AIConfig:
             connect_timeout=connect_timeout,
             api_key=api_key,
             enabled=enabled,
+            precheck_timeout=precheck_timeout,
         )
 
 
@@ -529,6 +536,79 @@ class AICaptchaClient:
         preferred = next((mid for mid in ids if "deepseek" in mid.lower()), ids[0])
         self._resolved_model = preferred
         return preferred
+
+    def precheck(self, timeout: float | None = None) -> dict[str, Any]:
+        """Verify the AI endpoint is reachable and the model can actually answer.
+
+        Resolution of /models (when AI_MODEL is auto) is followed by a tiny
+        text-only chat completion, so an endpoint that accepts TCP connections
+        but cannot infer is detected before a collection run starts.
+        Raises AIClientError subclasses on failure.
+        """
+        if not self.config.enabled:
+            return {"ok": True, "skipped": True, "reason": "AI_CAPTCHA_EVAL 未启用"}
+
+        probe_timeout = self.config.precheck_timeout if timeout is None else timeout
+        if probe_timeout <= 0:
+            probe_timeout = DEFAULT_PRECHECK_TIMEOUT
+        started = time.monotonic()
+        model = self.discover_model()
+        url = f"{self.config.api_base}/chat/completions"
+        request_payload = {
+            "model": model,
+            "messages": [
+                {"role": "user", "content": "连通性自检：请只回复 OK。"}
+            ],
+            "temperature": 0.0,
+            "max_tokens": 8,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(request_payload, ensure_ascii=False).encode("utf-8"),
+            headers=self._headers(json_body=True),
+            method="POST",
+        )
+
+        try:
+            with self._urlopen(req, timeout=probe_timeout) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            if exc.code in {401, 403}:
+                raise AIAuthenticationError(
+                    f"AI 预检鉴权失败 (HTTP {exc.code})，请检查 AI_API_KEY: {detail[:240]}"
+                ) from exc
+            if exc.code in {408, 504}:
+                raise AITimeoutError(f"AI 预检超时 HTTP {exc.code}: {detail[:240]}") from exc
+            raise AIResponseFormatError(
+                f"AI 预检返回 HTTP {exc.code}: {detail[:240]}"
+            ) from exc
+        except (urllib.error.URLError, OSError) as exc:
+            if _is_timeout_exception(exc):
+                raise AITimeoutError(f"AI 预检超时 ({probe_timeout:.0f}s): {exc}") from exc
+            raise AIConnectionError(f"无法连接 AI 服务 ({url}): {exc}") from exc
+
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError as exc:
+            raise AIResponseFormatError(
+                f"AI 预检响应不是合法 JSON: {body[:240]}"
+            ) from exc
+
+        if isinstance(payload, dict) and payload.get("error"):
+            err_text = json.dumps(payload["error"], ensure_ascii=False)
+            raise AIResponseFormatError(f"AI 预检返回错误: {err_text[:240]}")
+
+        choices = payload.get("choices") if isinstance(payload, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise AIResponseFormatError(f"AI 预检未返回有效 choices: {body[:240]}")
+
+        return {
+            "ok": True,
+            "skipped": False,
+            "model": model,
+            "latency_ms": round((time.monotonic() - started) * 1000.0, 2),
+        }
 
     def analyze_captcha(
         self,

@@ -1,0 +1,112 @@
+{
+  "timestamp_utc": "2026-12-09T10:01:11+00:00",
+  "challenge_id": "auto-8f5925b721af",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-8f5925b721af_20261209T095821Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-8f5925b721af\",\n  \"objects\": [\n    {\"label\": \"公鸡（白色，红冠）\", \"color\": \"白色/红色\", \"shape\": \"鸡\", \"spatial_relation\": \"九宫格第一行第一列\", \"bbox\": {\"x\": 5, \"y\": 55, \"width\": 100, \"height\": 105}},\n    {\"label\": \"鸡（白色与棕色母鸡）\", \"color\": \"白色/棕色/红色\", \"shape\": \"鸡\", \"spatial_relation\": \"九宫格第二行第三列\", \"bbox\": {\"x\": 215, \"y\": 165, \"width\": 100, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 5, \"y\": 55, \"width\": 100, \"height\": 105},\n  \"click_points\": [{\"x\": 55, \"y\": 107}, {\"x\": 265, \"y\": 217}],\n  \"confidence\": 0.88,\n  \"reasoning_summary\": \"示例图标为鸡。九宫格中第一行第一列为白色公鸡照片，第二行第三列为两只鸡照片，均与示例匹配；其余格子为梳子、拉链、井盖等干扰项。\",\n  \"uncertainties\": [\"格子边界为估算，坐标可能存在少量像素偏差\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-8f5925b721af",
+    "objects": [
+      {
+        "label": "公鸡（白色，红冠）",
+        "color": "白色/红色",
+        "shape": "鸡",
+        "spatial_relation": "九宫格第一行第一列",
+        "bbox": {
+          "x": 5,
+          "y": 55,
+          "width": 100,
+          "height": 105
+        }
+      },
+      {
+        "label": "鸡（白色与棕色母鸡）",
+        "color": "白色/棕色/红色",
+        "shape": "鸡",
+        "spatial_relation": "九宫格第二行第三列",
+        "bbox": {
+          "x": 215,
+          "y": 165,
+          "width": 100,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 5.0,
+      "y": 55.0,
+      "width": 100.0,
+      "height": 105.0
+    },
+    "click_points": [
+      {
+        "x": 55.0,
+        "y": 107.0
+      },
+      {
+        "x": 265.0,
+        "y": 217.0
+      }
+    ],
+    "confidence": 0.88,
+    "reasoning_summary": "示例图标为鸡。九宫格中第一行第一列为白色公鸡照片，第二行第三列为两只鸡照片，均与示例匹配；其余格子为梳子、拉链、井盖等干扰项。",
+    "uncertainties": [
+      "格子边界为估算，坐标可能存在少量像素偏差"
+    ]
+  },
+  "target_prediction": {
+    "x": 5.0,
+    "y": 55.0,
+    "width": 100.0,
+    "height": 105.0
+  },
+  "click_points": [
+    {
+      "x": 55.0,
+      "y": 107.0
+    },
+    {
+      "x": 265.0,
+      "y": 217.0
+    }
+  ],
+  "confidence": 0.88,
+  "reasoning_summary": "示例图标为鸡。九宫格中第一行第一列为白色公鸡照片，第二行第三列为两只鸡照片，均与示例匹配；其余格子为梳子、拉链、井盖等干扰项。",
+  "uncertainties": [
+    "格子边界为估算，坐标可能存在少量像素偏差"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 606.5,
+        "y": 381.0
+      },
+      {
+        "x": 816.5,
+        "y": 491.0
+      }
+    ]
+  },
+  "latency_ms": 167521.94,
+  "error_type": null,
+  "error_message": null
+}

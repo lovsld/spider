@@ -1,0 +1,88 @@
+{
+  "timestamp_utc": "2026-12-09T10:34:16+00:00",
+  "challenge_id": "auto-b971079400e3",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-b971079400e3_20261209T103149Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-b971079400e3\",\n  \"objects\": [\n    {\"label\": \"带天线的白色设备（对讲机/无线电样式）\", \"color\": \"白色\", \"shape\": \"长条形带斜天线\", \"spatial_relation\": \"九宫格第二行中间格\", \"bbox\": {\"x\": 107, \"y\": 157, \"width\": 107, \"height\": 107}}\n  ],\n  \"target_prediction\": {\"x\": 107, \"y\": 157, \"width\": 107, \"height\": 107},\n  \"click_points\": [{\"x\": 160, \"y\": 210}],\n  \"confidence\": 0.86,\n  \"reasoning_summary\": \"示例图标为带天线的矩形设备（对讲机/无线电样式）。九宫格中仅第二行中间格为白色带天线的设备，与示例匹配；其余格子为听诊器或羊，均为干扰项。\",\n  \"uncertainties\": [\"示例图标较小，与目标设备的匹配基于形状与天线特征推断，存在一定不确定性。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-b971079400e3",
+    "objects": [
+      {
+        "label": "带天线的白色设备（对讲机/无线电样式）",
+        "color": "白色",
+        "shape": "长条形带斜天线",
+        "spatial_relation": "九宫格第二行中间格",
+        "bbox": {
+          "x": 107,
+          "y": 157,
+          "width": 107,
+          "height": 107
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 107.0,
+      "y": 157.0,
+      "width": 107.0,
+      "height": 107.0
+    },
+    "click_points": [
+      {
+        "x": 160.0,
+        "y": 210.0
+      }
+    ],
+    "confidence": 0.86,
+    "reasoning_summary": "示例图标为带天线的矩形设备（对讲机/无线电样式）。九宫格中仅第二行中间格为白色带天线的设备，与示例匹配；其余格子为听诊器或羊，均为干扰项。",
+    "uncertainties": [
+      "示例图标较小，与目标设备的匹配基于形状与天线特征推断，存在一定不确定性。"
+    ]
+  },
+  "target_prediction": {
+    "x": 107.0,
+    "y": 157.0,
+    "width": 107.0,
+    "height": 107.0
+  },
+  "click_points": [
+    {
+      "x": 160.0,
+      "y": 210.0
+    }
+  ],
+  "confidence": 0.86,
+  "reasoning_summary": "示例图标为带天线的矩形设备（对讲机/无线电样式）。九宫格中仅第二行中间格为白色带天线的设备，与示例匹配；其余格子为听诊器或羊，均为干扰项。",
+  "uncertainties": [
+    "示例图标较小，与目标设备的匹配基于形状与天线特征推断，存在一定不确定性。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 711.5,
+        "y": 484.0
+      }
+    ]
+  },
+  "latency_ms": 144693.3,
+  "error_type": null,
+  "error_message": null
+}

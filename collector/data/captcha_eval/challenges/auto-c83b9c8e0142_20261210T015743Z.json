@@ -1,0 +1,84 @@
+{
+  "timestamp_utc": "2026-12-10T01:57:43+00:00",
+  "challenge_id": "auto-c83b9c8e0142",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-c83b9c8e0142_20261210T015700Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "Qwen4-35B-A3B-Uncensored-MLX-AD-6bit",
+  "raw_output": "{\n  \"challenge_id\": \"auto-c83b9c8e0142\",\n  \"objects\": [\n    {\"label\": \"餐叉（fork）\", \"color\": \"银白色\", \"shape\": \"细长柄带齿\", \"spatial_relation\": \"九宫格第三行第三列\", \"bbox\": {\"x\": 213, \"y\": 258, \"width\": 102, \"height\": 94}}\n  ],\n  \"target_prediction\": {\"x\": 213, \"y\": 258, \"width\": 102, \"height\": 94},\n  \"click_points\": [{\"x\": 264, \"y\": 305}],\n  \"confidence\": 0.95,\n  \"reasoning_summary\": \"顶部示例图标为餐叉；九宫格中仅第三行第三列格子包含两把餐叉，其余格子为红绿灯、猪、手套等干扰项，故目标为该格，点击其中心。\",\n  \"uncertainties\": []\n}",
+  "parsed_json": {
+    "challenge_id": "auto-c83b9c8e0142",
+    "objects": [
+      {
+        "label": "餐叉（fork）",
+        "color": "银白色",
+        "shape": "细长柄带齿",
+        "spatial_relation": "九宫格第三行第三列",
+        "bbox": {
+          "x": 213,
+          "y": 258,
+          "width": 102,
+          "height": 94
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 213.0,
+      "y": 258.0,
+      "width": 102.0,
+      "height": 94.0
+    },
+    "click_points": [
+      {
+        "x": 264.0,
+        "y": 305.0
+      }
+    ],
+    "confidence": 0.95,
+    "reasoning_summary": "顶部示例图标为餐叉；九宫格中仅第三行第三列格子包含两把餐叉，其余格子为红绿灯、猪、手套等干扰项，故目标为该格，点击其中心。",
+    "uncertainties": []
+  },
+  "target_prediction": {
+    "x": 213.0,
+    "y": 258.0,
+    "width": 102.0,
+    "height": 94.0
+  },
+  "click_points": [
+    {
+      "x": 264.0,
+      "y": 305.0
+    }
+  ],
+  "confidence": 0.95,
+  "reasoning_summary": "顶部示例图标为餐叉；九宫格中仅第三行第三列格子包含两把餐叉，其余格子为红绿灯、猪、手套等干扰项，故目标为该格，点击其中心。",
+  "uncertainties": [],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 815.5,
+        "y": 579.0
+      }
+    ]
+  },
+  "latency_ms": 41311.25,
+  "error_type": null,
+  "error_message": null
+}

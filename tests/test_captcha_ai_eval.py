@@ -790,6 +790,190 @@ def test_geetest_loading_state_skipped_until_challenge_ready():
             collect_mod.pause = orig_pause
 
 
+def test_geetest_retry_stops_after_three_and_alerts_human(monkeypatch):
+    """A reloading Geetest banner must not be clicked forever: 3 tries, then human."""
+
+    class _Clock:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            self.now += 6.0
+            return self.now
+
+        def sleep(self, _seconds):
+            pass
+
+    class _Locator:
+        def __init__(self, page):
+            self._page = page
+
+        @property
+        def first(self):
+            return self
+
+        def count(self):
+            return 1
+
+        def is_visible(self):
+            return True
+
+        def click(self, **_kwargs):
+            self._page.retries += 1
+            self._page.checks += 1
+
+    class _Page:
+        def __init__(self):
+            self.retries = 0
+            self.checks = 0
+
+        def locator(self, selector):
+            if "geetest_panel_error" in selector:
+                return _Locator(self)
+            raise AssertionError(f"unexpected selector: {selector}")
+
+        def evaluate(self, script, *_args):
+            if "shouldClick" in script:
+                return {"present": False, "clicked": False}
+            # CAPTCHA_JS: stay visible long enough to see several loop turns.
+            self.checks += 1
+            return self.checks < 10
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    notifications: list[int] = []
+    monkeypatch.setattr(collect_mod, "evaluate_captcha_on_page", None)
+    monkeypatch.setattr(collect_mod, "notify_captcha", lambda: notifications.append(1))
+    monkeypatch.setattr(collect_mod, "pause", lambda page=None: 0.0)
+    monkeypatch.setattr(collect_mod, "time", _Clock())
+
+    page = _Page()
+    collect_mod.require_human_captcha_resolution(page)
+
+    assert page.retries == collect_mod.GEETEST_MAX_RETRIES == 3
+    # One alert when AI/human fallback starts, one when retries are exhausted.
+    assert len(notifications) == 2
+
+
+def test_qualification_dialog_waits_for_slow_pages_and_finds_later_name():
+    """Slow renders must not make the qualification walk skip a page."""
+    pages = [
+        ["资质A-1", "资质A-2"],
+        ["资质B-1", "资质B-2"],
+        ["资质C-1", "资质C-2"],
+    ]
+
+    class _Page:
+        def __init__(self):
+            self.page_no = 0
+            self.displayed = 0
+            self.pending = 0
+            self.initial_delay = 2
+            self.selected = None
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+        def keyboard_press(self, _key):
+            pass
+
+    class _Input:
+        def __init__(self, page, index):
+            self._page = page
+            self._index = index
+
+        def count(self):
+            return 1
+
+        @property
+        def first(self):
+            return self
+
+        def is_checked(self):
+            return self._page.selected == self._index
+
+    class _Radio:
+        def __init__(self, page, index):
+            self._page = page
+            self._index = index
+
+        def locator(self, _selector):
+            return _Input(self._page, self._index)
+
+        def wait_for(self, **_kwargs):
+            pass
+
+        def scroll_into_view_if_needed(self, **_kwargs):
+            pass
+
+        def click(self, **_kwargs):
+            self._page.selected = self._index
+
+        def get_attribute(self, _name):
+            return ""
+
+    class _Radios:
+        def __init__(self, page):
+            self._page = page
+
+        @property
+        def first(self):
+            return _Radio(self._page, 0)
+
+        def nth(self, index):
+            return _Radio(self._page, index)
+
+        def all_inner_texts(self):
+            page = self._page
+            if page.initial_delay > 0:
+                page.initial_delay -= 1
+                return []
+            if page.pending > 0:
+                page.pending -= 1
+                return pages[page.displayed]
+            page.displayed = page.page_no
+            return pages[page.displayed]
+
+    class _Next:
+        def __init__(self, page):
+            self._page = page
+
+        def count(self):
+            return 1
+
+        def is_disabled(self):
+            return self._page.page_no >= len(pages) - 1
+
+        def scroll_into_view_if_needed(self, **_kwargs):
+            pass
+
+        def click(self, **_kwargs):
+            self._page.page_no += 1
+            self._page.pending = 5
+
+    class _Dialog:
+        def __init__(self, page):
+            self._page = page
+
+        def locator(self, selector):
+            if selector == ".el-radio":
+                return _Radios(self._page)
+            if selector == ".btn-next":
+                return _Next(self._page)
+            raise AssertionError(selector)
+
+        def is_visible(self):
+            return True
+
+    page = _Page()
+    dialog = _Dialog(page)
+    collect_mod._select_dialog_qualification(page, dialog, "资质C-2")
+    assert page.page_no == 2
+    assert page.displayed == 2
+    assert page.selected == 1
+
+
 def test_stuck_reverify_triggers_reload_recovery():
     """If clicking '重新验证' does not open captcha on detail page, reload once and retry."""
     class _FakeLocator:
@@ -857,3 +1041,206 @@ def test_stuck_reverify_triggers_reload_recovery():
     finally:
         collect_mod.REVERIFY_WAIT_SECONDS = old_wait
         collect_mod.REVERIFY_RETRY_WAIT_SECONDS = old_retry
+
+
+def test_ai_precheck_checks_models_and_tiny_inference():
+    """Preflight must resolve the model and make one tiny completion."""
+    seen: list[str] = []
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.full_url)
+        if req.full_url.endswith("/models"):
+            return _FakeHTTPResponse({"data": [{"id": "deepseek-v4.1"}]})
+        body = json.loads(req.data.decode("utf-8"))
+        assert body["model"] == "deepseek-v4.1"
+        assert body["max_tokens"] == 8
+        return _FakeHTTPResponse({"choices": [{"message": {"content": "OK"}}]})
+
+    cfg = ai_mod.AIConfig(api_base="http://127.0.0.1:12345/v1", model="auto")
+    result = ai_mod.AICaptchaClient(cfg, urlopen=fake_urlopen).precheck()
+
+    assert result["ok"] is True
+    assert result["skipped"] is False
+    assert result["model"] == "deepseek-v4.1"
+    assert seen == [
+        "http://127.0.0.1:12345/v1/models",
+        "http://127.0.0.1:12345/v1/chat/completions",
+    ]
+
+
+def test_ai_precheck_reports_unreachable_service():
+    def conn_fail(_req, timeout=None):
+        raise urllib.error.URLError("connection refused")
+
+    cfg = ai_mod.AIConfig(api_base="http://127.0.0.1:1/v1", model="deepseek-v4.1")
+    with pytest.raises(ai_mod.AIConnectionError):
+        ai_mod.AICaptchaClient(cfg, urlopen=conn_fail).precheck()
+
+
+def test_precheck_failure_alerts_bark_and_blocks_run(monkeypatch):
+    alerts: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        collect_mod,
+        "precheck_ai_service",
+        lambda: {"ok": False, "error_type": "timeout", "reason": "AI 预检超时"},
+    )
+    monkeypatch.setattr(
+        collect_mod, "notify_bark", lambda title, body: alerts.append((title, body))
+    )
+
+    assert collect_mod.precheck_ai_or_alert() is False
+    assert len(alerts) == 1
+    assert "未就绪" in alerts[0][0]
+    assert "AI 预检超时" in alerts[0][1]
+
+
+def test_precheck_skips_bark_when_service_ready(monkeypatch):
+    alerts: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        collect_mod,
+        "precheck_ai_service",
+        lambda: {"ok": True, "model": "deepseek-v4.1", "latency_ms": 12.0},
+    )
+    monkeypatch.setattr(
+        collect_mod, "notify_bark", lambda title, body: alerts.append((title, body))
+    )
+
+    assert collect_mod.precheck_ai_or_alert() is True
+    assert alerts == []
+
+
+def test_ai_captcha_retries_three_times_then_falls_back(monkeypatch, capsys):
+    """A failing AI solve gets 3 retries (4 attempts total) before human mode."""
+    calls: list[int] = []
+
+    def failing_hook(_page):
+        calls.append(1)
+        return {
+            "status": "evaluated",
+            "challenge_id": f"retry-{len(calls)}",
+            "auto_click": {"status": "failed", "reason": "captcha_still_visible"},
+        }
+
+    class _Clock:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            self.now += 6.0
+            return self.now
+
+    class _Page:
+        def __init__(self):
+            self.checks = 0
+
+        def evaluate(self, script, *_args):
+            if "shouldClick" in script:
+                return {"present": False, "clicked": False}
+            self.checks += 1
+            return self.checks < 40
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    monkeypatch.setattr(collect_mod, "evaluate_captcha_on_page", failing_hook)
+    monkeypatch.setattr(collect_mod, "notify_captcha", lambda: None)
+    monkeypatch.setattr(collect_mod, "pause", lambda page=None: 0.0)
+    monkeypatch.setattr(collect_mod, "time", _Clock())
+    monkeypatch.setattr(collect_mod, "CAPTCHA_GRACE_SECONDS", None)
+
+    collect_mod.require_human_captcha_resolution(_Page())
+
+    assert len(calls) == 1 + collect_mod.AI_CAPTCHA_MAX_RETRIES
+    assert "已重试 3 次仍未通过" in capsys.readouterr().out
+
+
+def test_ai_captcha_retry_recovers_before_human_fallback(monkeypatch):
+    calls: list[int] = []
+
+    class _Clock:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            self.now += 6.0
+            return self.now
+
+    class _Page:
+        def __init__(self):
+            self.present = True
+
+        def evaluate(self, script, *_args):
+            if "shouldClick" in script:
+                return {"present": False, "clicked": False}
+            return self.present
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    def flaky_hook(page):
+        calls.append(1)
+        if len(calls) >= 3:
+            page.present = False
+            return {"status": "evaluated", "auto_click": {"status": "solved"}}
+        return {"status": "evaluated", "auto_click": {"status": "failed"}}
+
+    monkeypatch.setattr(collect_mod, "evaluate_captcha_on_page", flaky_hook)
+    monkeypatch.setattr(collect_mod, "notify_captcha", lambda: None)
+    monkeypatch.setattr(collect_mod, "pause", lambda page=None: 0.0)
+    monkeypatch.setattr(collect_mod, "time", _Clock())
+    monkeypatch.setattr(collect_mod, "CAPTCHA_GRACE_SECONDS", None)
+
+    collect_mod.require_human_captcha_resolution(_Page())
+
+    assert len(calls) == 3
+
+
+def test_pre_captcha_then_ai_failure_alerts_human_once(monkeypatch):
+    """A loading state must not swallow the later real failure alert."""
+    calls: list[int] = []
+    notifications: list[int] = []
+
+    class _Clock:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            self.now += 6.0
+            return self.now
+
+    class _Page:
+        def __init__(self):
+            self.checks = 0
+
+        def evaluate(self, script, *_args):
+            if "shouldClick" in script:
+                return {"present": False, "clicked": False}
+            self.checks += 1
+            return self.checks < 60
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    def hook(_page):
+        calls.append(1)
+        if len(calls) == 1:
+            return {"status": "pre_captcha"}
+        return {"status": "evaluated", "auto_click": {"status": "failed"}}
+
+    monkeypatch.setattr(collect_mod, "evaluate_captcha_on_page", hook)
+    monkeypatch.setattr(collect_mod, "notify_captcha", lambda: notifications.append(1))
+    monkeypatch.setattr(collect_mod, "pause", lambda page=None: 0.0)
+    monkeypatch.setattr(collect_mod, "time", _Clock())
+    monkeypatch.setattr(collect_mod, "CAPTCHA_GRACE_SECONDS", None)
+
+    collect_mod.require_human_captcha_resolution(_Page())
+
+    assert notifications == [1]
+    assert len(calls) == 1 + 1 + collect_mod.AI_CAPTCHA_MAX_RETRIES
+
+
+def test_precheck_can_be_skipped_with_env(monkeypatch):
+    monkeypatch.setenv("AI_PRECHECK", "0")
+    result = collect_mod.precheck_ai_service()
+    assert result["ok"] is True
+    assert result["skipped"] is True

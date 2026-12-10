@@ -1,0 +1,160 @@
+{
+  "timestamp_utc": "2026-12-09T10:23:43+00:00",
+  "challenge_id": "auto-109e5854d902",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-109e5854d902_20261209T101959Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-109e5854d902\",\n  \"objects\": [\n    {\"label\": \"轮椅（黑色，红色轮子）\", \"color\": \"黑色/红色\", \"shape\": \"轮椅\", \"spatial_relation\": \"九宫格第一行第一列\", \"bbox\": {\"x\": 2, \"y\": 55, \"width\": 105, \"height\": 105}},\n    {\"label\": \"坐轮椅的人\", \"color\": \"灰色/肤色\", \"shape\": \"轮椅与人\", \"spatial_relation\": \"九宫格第一行第三列\", \"bbox\": {\"x\": 215, \"y\": 55, \"width\": 107, \"height\": 105}},\n    {\"label\": \"穿蓝衣坐轮椅的人\", \"color\": \"蓝色\", \"shape\": \"轮椅与人\", \"spatial_relation\": \"九宫格第二行第二列\", \"bbox\": {\"x\": 108, \"y\": 160, \"width\": 106, \"height\": 105}},\n    {\"label\": \"轮椅（黑色）\", \"color\": \"黑色\", \"shape\": \"轮椅\", \"spatial_relation\": \"九宫格第三行第一列\", \"bbox\": {\"x\": 2, \"y\": 265, \"width\": 105, \"height\": 105}}\n  ],\n  \"target_prediction\": {\"x\": 2, \"y\": 55, \"width\": 105, \"height\": 105},\n  \"click_points\": [\n    {\"x\": 54, \"y\": 107},\n    {\"x\": 268, \"y\": 107},\n    {\"x\": 161, \"y\": 212},\n    {\"x\": 54, \"y\": 317}\n  ],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为轮椅。九宫格中含轮椅的格子为：第一行第一列（黑轮椅红轮）、第一行第三列（坐轮椅的人）、第二行第二列（蓝衣坐轮椅的人）、第三行第一列（黑轮椅）。其余格子为鸟或猪，属干扰项。\",\n  \"uncertainties\": [\"九宫格格子边界为估算值，坐标可能存在少量像素偏差。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-109e5854d902",
+    "objects": [
+      {
+        "label": "轮椅（黑色，红色轮子）",
+        "color": "黑色/红色",
+        "shape": "轮椅",
+        "spatial_relation": "九宫格第一行第一列",
+        "bbox": {
+          "x": 2,
+          "y": 55,
+          "width": 105,
+          "height": 105
+        }
+      },
+      {
+        "label": "坐轮椅的人",
+        "color": "灰色/肤色",
+        "shape": "轮椅与人",
+        "spatial_relation": "九宫格第一行第三列",
+        "bbox": {
+          "x": 215,
+          "y": 55,
+          "width": 107,
+          "height": 105
+        }
+      },
+      {
+        "label": "穿蓝衣坐轮椅的人",
+        "color": "蓝色",
+        "shape": "轮椅与人",
+        "spatial_relation": "九宫格第二行第二列",
+        "bbox": {
+          "x": 108,
+          "y": 160,
+          "width": 106,
+          "height": 105
+        }
+      },
+      {
+        "label": "轮椅（黑色）",
+        "color": "黑色",
+        "shape": "轮椅",
+        "spatial_relation": "九宫格第三行第一列",
+        "bbox": {
+          "x": 2,
+          "y": 265,
+          "width": 105,
+          "height": 105
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 2.0,
+      "y": 55.0,
+      "width": 105.0,
+      "height": 105.0
+    },
+    "click_points": [
+      {
+        "x": 54.0,
+        "y": 107.0
+      },
+      {
+        "x": 268.0,
+        "y": 107.0
+      },
+      {
+        "x": 161.0,
+        "y": 212.0
+      },
+      {
+        "x": 54.0,
+        "y": 317.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为轮椅。九宫格中含轮椅的格子为：第一行第一列（黑轮椅红轮）、第一行第三列（坐轮椅的人）、第二行第二列（蓝衣坐轮椅的人）、第三行第一列（黑轮椅）。其余格子为鸟或猪，属干扰项。",
+    "uncertainties": [
+      "九宫格格子边界为估算值，坐标可能存在少量像素偏差。"
+    ]
+  },
+  "target_prediction": {
+    "x": 2.0,
+    "y": 55.0,
+    "width": 105.0,
+    "height": 105.0
+  },
+  "click_points": [
+    {
+      "x": 54.0,
+      "y": 107.0
+    },
+    {
+      "x": 268.0,
+      "y": 107.0
+    },
+    {
+      "x": 161.0,
+      "y": 212.0
+    },
+    {
+      "x": 54.0,
+      "y": 317.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为轮椅。九宫格中含轮椅的格子为：第一行第一列（黑轮椅红轮）、第一行第三列（坐轮椅的人）、第二行第二列（蓝衣坐轮椅的人）、第三行第一列（黑轮椅）。其余格子为鸟或猪，属干扰项。",
+  "uncertainties": [
+    "九宫格格子边界为估算值，坐标可能存在少量像素偏差。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 605.5,
+        "y": 381.0
+      },
+      {
+        "x": 819.5,
+        "y": 381.0
+      },
+      {
+        "x": 712.5,
+        "y": 486.0
+      },
+      {
+        "x": 605.5,
+        "y": 591.0
+      }
+    ]
+  },
+  "latency_ms": 218750.76,
+  "error_type": null,
+  "error_message": null
+}

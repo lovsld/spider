@@ -1,0 +1,136 @@
+{
+  "timestamp_utc": "2026-12-09T10:29:41+00:00",
+  "challenge_id": "auto-91388e665509",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-91388e665509_20261209T102616Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-91388e665509\",\n  \"objects\": [\n    {\"label\": \"猴子（趴在树枝上的猴）\", \"color\": \"黑/棕毛色\", \"shape\": \"动物照片\", \"spatial_relation\": \"九宫格第一行右侧\", \"bbox\": {\"x\": 216, \"y\": 50, \"width\": 104, \"height\": 107}},\n    {\"label\": \"猴子（蓝脸猕猴正面）\", \"color\": \"灰白毛/蓝脸\", \"shape\": \"动物照片\", \"spatial_relation\": \"九宫格第二行左侧\", \"bbox\": {\"x\": 2, \"y\": 160, \"width\": 103, \"height\": 107}},\n    {\"label\": \"猴子（蓝脸猕猴侧脸）\", \"color\": \"灰白毛/蓝脸\", \"shape\": \"动物照片\", \"spatial_relation\": \"九宫格第二行中间\", \"bbox\": {\"x\": 108, \"y\": 160, \"width\": 105, \"height\": 107}}\n  ],\n  \"target_prediction\": {\"x\": 216, \"y\": 50, \"width\": 104, \"height\": 107},\n  \"click_points\": [{\"x\": 268, \"y\": 103}, {\"x\": 53, \"y\": 213}, {\"x\": 160, \"y\": 213}],\n  \"confidence\": 0.86,\n  \"reasoning_summary\": \"示例图标为猴子。九宫格中第一行右为一只趴在树枝上的猴，第二行左与第二行中均为蓝脸猕猴照片，三者与示例匹配；其余格子为秋千或钥匙，属干扰项，不予点选。\",\n  \"uncertainties\": [\"九宫格各格边界为估算值，坐标可能存在少量偏差\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-91388e665509",
+    "objects": [
+      {
+        "label": "猴子（趴在树枝上的猴）",
+        "color": "黑/棕毛色",
+        "shape": "动物照片",
+        "spatial_relation": "九宫格第一行右侧",
+        "bbox": {
+          "x": 216,
+          "y": 50,
+          "width": 104,
+          "height": 107
+        }
+      },
+      {
+        "label": "猴子（蓝脸猕猴正面）",
+        "color": "灰白毛/蓝脸",
+        "shape": "动物照片",
+        "spatial_relation": "九宫格第二行左侧",
+        "bbox": {
+          "x": 2,
+          "y": 160,
+          "width": 103,
+          "height": 107
+        }
+      },
+      {
+        "label": "猴子（蓝脸猕猴侧脸）",
+        "color": "灰白毛/蓝脸",
+        "shape": "动物照片",
+        "spatial_relation": "九宫格第二行中间",
+        "bbox": {
+          "x": 108,
+          "y": 160,
+          "width": 105,
+          "height": 107
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 216.0,
+      "y": 50.0,
+      "width": 104.0,
+      "height": 107.0
+    },
+    "click_points": [
+      {
+        "x": 268.0,
+        "y": 103.0
+      },
+      {
+        "x": 53.0,
+        "y": 213.0
+      },
+      {
+        "x": 160.0,
+        "y": 213.0
+      }
+    ],
+    "confidence": 0.86,
+    "reasoning_summary": "示例图标为猴子。九宫格中第一行右为一只趴在树枝上的猴，第二行左与第二行中均为蓝脸猕猴照片，三者与示例匹配；其余格子为秋千或钥匙，属干扰项，不予点选。",
+    "uncertainties": [
+      "九宫格各格边界为估算值，坐标可能存在少量偏差"
+    ]
+  },
+  "target_prediction": {
+    "x": 216.0,
+    "y": 50.0,
+    "width": 104.0,
+    "height": 107.0
+  },
+  "click_points": [
+    {
+      "x": 268.0,
+      "y": 103.0
+    },
+    {
+      "x": 53.0,
+      "y": 213.0
+    },
+    {
+      "x": 160.0,
+      "y": 213.0
+    }
+  ],
+  "confidence": 0.86,
+  "reasoning_summary": "示例图标为猴子。九宫格中第一行右为一只趴在树枝上的猴，第二行左与第二行中均为蓝脸猕猴照片，三者与示例匹配；其余格子为秋千或钥匙，属干扰项，不予点选。",
+  "uncertainties": [
+    "九宫格各格边界为估算值，坐标可能存在少量偏差"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "solved",
+    "clicks": [
+      {
+        "x": 819.5,
+        "y": 377.0
+      },
+      {
+        "x": 604.5,
+        "y": 487.0
+      },
+      {
+        "x": 711.5,
+        "y": 487.0
+      }
+    ]
+  },
+  "latency_ms": 201804.38,
+  "error_type": null,
+  "error_message": null
+}

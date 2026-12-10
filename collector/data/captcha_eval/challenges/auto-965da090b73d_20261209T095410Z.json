@@ -1,0 +1,143 @@
+{
+  "timestamp_utc": "2026-12-09T09:54:10+00:00",
+  "challenge_id": "auto-965da090b73d",
+  "status": "evaluated",
+  "difficulty": "unknown",
+  "question_type": "unknown",
+  "screenshot_path": "/Users/lovsld/Documents/spider/collector/data/captcha_eval/screenshots/auto-965da090b73d_20261209T094954Z.png",
+  "image_width": 322,
+  "image_height": 412,
+  "prompt_text": "请选中下图中所有的：（目标示例图标见截图上方提示区，请结合九宫格中每个格子内容与示例图对比；若无法确定请返回 null）",
+  "model": "beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+  "raw_output": "{\n  \"challenge_id\": \"auto-965da090b73d\",\n  \"objects\": [\n    {\"label\": \"手电筒（黑色多头，粉色背景）\", \"color\": \"黑色\", \"shape\": \"手电筒\", \"spatial_relation\": \"九宫格第一行第三列\", \"bbox\": {\"x\": 212, \"y\": 50, \"width\": 102, \"height\": 100}},\n    {\"label\": \"手电筒（发蓝光）\", \"color\": \"黑色/蓝色光\", \"shape\": \"手电筒\", \"spatial_relation\": \"九宫格第二行第一列\", \"bbox\": {\"x\": 8, \"y\": 153, \"width\": 102, \"height\": 100}},\n    {\"label\": \"手电筒（发蓝光）\", \"color\": \"黑色/蓝色光\", \"shape\": \"手电筒\", \"spatial_relation\": \"九宫格第二行第二列\", \"bbox\": {\"x\": 110, \"y\": 153, \"width\": 102, \"height\": 100}},\n    {\"label\": \"手电筒（发蓝光）\", \"color\": \"黑色/蓝色光\", \"shape\": \"手电筒\", \"spatial_relation\": \"九宫格第三行第一列\", \"bbox\": {\"x\": 8, \"y\": 256, \"width\": 102, \"height\": 100}}\n  ],\n  \"target_prediction\": {\"x\": 8, \"y\": 50, \"width\": 306, \"height\": 306},\n  \"click_points\": [{\"x\": 263, \"y\": 100}, {\"x\": 59, \"y\": 203}, {\"x\": 161, \"y\": 203}, {\"x\": 59, \"y\": 306}],\n  \"confidence\": 0.9,\n  \"reasoning_summary\": \"示例图标为手电筒。九宫格中匹配手电筒的格子为：第一行第三列（黑色多头手电筒）、第二行第一列与第二列（发蓝光手电筒）、第三行第一列（发蓝光手电筒）。其余格子为袜子、钥匙、梳子等干扰项。\",\n  \"uncertainties\": [\"九宫格各格子的精确像素边界为估算值，可能存在少量偏差。\"]\n}",
+  "parsed_json": {
+    "challenge_id": "auto-965da090b73d",
+    "objects": [
+      {
+        "label": "手电筒（黑色多头，粉色背景）",
+        "color": "黑色",
+        "shape": "手电筒",
+        "spatial_relation": "九宫格第一行第三列",
+        "bbox": {
+          "x": 212,
+          "y": 50,
+          "width": 102,
+          "height": 100
+        }
+      },
+      {
+        "label": "手电筒（发蓝光）",
+        "color": "黑色/蓝色光",
+        "shape": "手电筒",
+        "spatial_relation": "九宫格第二行第一列",
+        "bbox": {
+          "x": 8,
+          "y": 153,
+          "width": 102,
+          "height": 100
+        }
+      },
+      {
+        "label": "手电筒（发蓝光）",
+        "color": "黑色/蓝色光",
+        "shape": "手电筒",
+        "spatial_relation": "九宫格第二行第二列",
+        "bbox": {
+          "x": 110,
+          "y": 153,
+          "width": 102,
+          "height": 100
+        }
+      },
+      {
+        "label": "手电筒（发蓝光）",
+        "color": "黑色/蓝色光",
+        "shape": "手电筒",
+        "spatial_relation": "九宫格第三行第一列",
+        "bbox": {
+          "x": 8,
+          "y": 256,
+          "width": 102,
+          "height": 100
+        }
+      }
+    ],
+    "target_prediction": {
+      "x": 8.0,
+      "y": 50.0,
+      "width": 306.0,
+      "height": 306.0
+    },
+    "click_points": [
+      {
+        "x": 263.0,
+        "y": 100.0
+      },
+      {
+        "x": 59.0,
+        "y": 203.0
+      },
+      {
+        "x": 161.0,
+        "y": 203.0
+      },
+      {
+        "x": 59.0,
+        "y": 306.0
+      }
+    ],
+    "confidence": 0.9,
+    "reasoning_summary": "示例图标为手电筒。九宫格中匹配手电筒的格子为：第一行第三列（黑色多头手电筒）、第二行第一列与第二列（发蓝光手电筒）、第三行第一列（发蓝光手电筒）。其余格子为袜子、钥匙、梳子等干扰项。",
+    "uncertainties": [
+      "九宫格各格子的精确像素边界为估算值，可能存在少量偏差。"
+    ]
+  },
+  "target_prediction": {
+    "x": 8.0,
+    "y": 50.0,
+    "width": 306.0,
+    "height": 306.0
+  },
+  "click_points": [
+    {
+      "x": 263.0,
+      "y": 100.0
+    },
+    {
+      "x": 59.0,
+      "y": 203.0
+    },
+    {
+      "x": 161.0,
+      "y": 203.0
+    },
+    {
+      "x": 59.0,
+      "y": 306.0
+    }
+  ],
+  "confidence": 0.9,
+  "reasoning_summary": "示例图标为手电筒。九宫格中匹配手电筒的格子为：第一行第三列（黑色多头手电筒）、第二行第一列与第二列（发蓝光手电筒）、第三行第一列（发蓝光手电筒）。其余格子为袜子、钥匙、梳子等干扰项。",
+  "uncertainties": [
+    "九宫格各格子的精确像素边界为估算值，可能存在少量偏差。"
+  ],
+  "ground_truth": null,
+  "evaluation": {
+    "ground_truth_available": false,
+    "target_correct": null,
+    "center_in_target": null,
+    "center_distance_px": null,
+    "iou": null,
+    "color_correct": null,
+    "shape_correct": null,
+    "spatial_relation_correct": null,
+    "multi_condition_correct": null
+  },
+  "auto_click": {
+    "status": "aborted",
+    "reason": "challenge_changed"
+  },
+  "latency_ms": 255084.86,
+  "error_type": null,
+  "error_message": null
+}
