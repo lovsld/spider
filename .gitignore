@@ -2,7 +2,9 @@
 playwright_profile/
 __pycache__/
 *.pyc
+*.png
 .DS_Store
 bark.url
 db.conf
 start_collect.flag
+.env
